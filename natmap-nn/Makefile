@@ -7,12 +7,14 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=natmap-nn
 PKG_VERSION:=20261109
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 
 # Upstream archive keeps the original project name; only the package is renamed.
 PKG_SOURCE:=natmap-$(PKG_VERSION).tar.xz
 PKG_SOURCE_URL:=https://github.com/heiher/natmap/releases/download/$(PKG_VERSION)
 PKG_HASH:=1b34055b8df2b9bfd79d7fd519dedb6d1cca50e8bcf37b348e3c86760a718c88
+PKG_SOURCE_SUBDIR:=natmap-$(PKG_VERSION)
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_SOURCE_SUBDIR)
 
 PKG_MAINTAINER:=Richard Yu <yurichard3839@gmail.com>, Ray Wang <git@hev.cc>
 PKG_LICENSE:=MIT
