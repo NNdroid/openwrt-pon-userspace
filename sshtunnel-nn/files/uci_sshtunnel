@@ -4,20 +4,35 @@
 # See https://openwrt.org/docs/guide-user/services/ssh/sshtunnel
 
 #config server example
+#	option enabled			1
 #	option user			root
 #	option hostname			server.example.com
 #	option port			22
-#	option retrydelay		1
+#	option retrydelay		10
 #	option CheckHostIP		yes
 #	option Compression		no
-#	option IdentityFile		/root/.ssh/id_rsa
+#	option IdentityFile		/root/.ssh/id_ed25519
 #	option LogLevel			INFO
 #	option PKCS11Provider		/lib/pteidpkcs11.so
 #	option ServerAliveCountMax	3
-#	option ServerAliveInterval	0
+#	option ServerAliveInterval	60
 #	option StrictHostKeyChecking	accept-new
 #	option TCPKeepAlive		yes
 #	option VerifyHostKeyDNS		yes
+#	# OpenSSH-only tuning (ignored by Dropbear dbclient)
+#	option AddressFamily		any
+#	option BindAddress		0.0.0.0
+#	option ConnectTimeout		10
+#	option ConnectionAttempts	1
+#	option ExitOnForwardFailure	yes
+#	option HostKeyAlias		example
+#	option IdentitiesOnly		yes
+#	option PasswordAuthentication	no
+#	option PreferredAuthentications	publickey
+#	option PubkeyAuthentication	yes
+#	option UserKnownHostsFile	/root/.ssh/known_hosts
+#	# Both clients accept ProxyCommand; leave unset for a direct connection
+#	option ProxyCommand		nc -X connect -x 192.168.1.2:8080 %h %p
 
 # tunnelR(emote) - when the connection will be initiated to the R(emote) endpoint at
 # remoteaddress:remoteport and then forwarded to localaddress:localport

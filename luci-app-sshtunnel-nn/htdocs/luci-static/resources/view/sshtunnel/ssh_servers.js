@@ -42,6 +42,11 @@ return view.extend({
 		o = s.tab('general', _('General Settings'));
 		o = s.tab('advanced', _('Advanced Settings'));
 
+		o = s.taboption('general', form.Flag, 'enabled', _('Enabled'),
+			_('Disabled servers keep their configuration but no SSH connection is started for them.')
+		);
+		o.default = '1';
+
 		o = s.taboption('general', form.Value, 'hostname', _('Hostname'),
 			_('DNS name or IP address of the remote SSH server. It is also used to look up the host key in the known_hosts file.')
 		);
@@ -148,6 +153,113 @@ return view.extend({
 		o.value('yes', _('Yes'));
 		o.value('no', _('No'));
 		o.default = 'accept-new';
+		o.modalonly = true;
+
+		o = s.taboption('advanced', form.ListValue, 'AddressFamily', _('Address family'),
+			_('Restrict the SSH connection to IPv4 or IPv6.') + '<br />' +
+			_('OpenSSH only; Dropbear ignores this option.') +
+			_manSshConfig('AddressFamily')
+		);
+		o.value('any', _('Any'));
+		o.value('inet', 'IPv4');
+		o.value('inet6', 'IPv6');
+		o.optional = true;
+		o.modalonly = true;
+
+		o = s.taboption('advanced', form.Value, 'BindAddress', _('Bind address'),
+			_('Local source address used for the outbound SSH connection.') + '<br />' +
+			_('OpenSSH only; Dropbear ignores this option.') +
+			_manSshConfig('BindAddress')
+		);
+		o.datatype = 'or(host, "*")';
+		o.placeholder = '0.0.0.0';
+		o.optional = true;
+		o.modalonly = true;
+
+		o = s.taboption('advanced', form.Value, 'ConnectTimeout', _('Connect timeout'),
+			_('Timeout in seconds for establishing the TCP connection.') + '<br />' +
+			_('OpenSSH only; Dropbear ignores this option.') +
+			_manSshConfig('ConnectTimeout')
+		);
+		o.datatype = 'uinteger';
+		o.placeholder = '10';
+		o.optional = true;
+		o.modalonly = true;
+
+		o = s.taboption('advanced', form.Value, 'ConnectionAttempts', _('Connection attempts'),
+			_('Number of connection attempts before giving up.') + '<br />' +
+			_('OpenSSH only; Dropbear ignores this option.') +
+			_manSshConfig('ConnectionAttempts')
+		);
+		o.datatype = 'uinteger';
+		o.placeholder = '1';
+		o.optional = true;
+		o.modalonly = true;
+
+		o = s.taboption('advanced', form.ListValue, 'ExitOnForwardFailure', _('Exit on forward failure'),
+			_('Terminate the SSH connection when a requested forward cannot be established.') + '<br />' +
+			_('Keep this enabled so the watcher can reconnect when forwarding fails.') +
+			_manSshConfig('ExitOnForwardFailure')
+		);
+		o.value('yes', _('Yes'));
+		o.value('no', _('No'));
+		o.default = 'yes';
+		o.modalonly = true;
+
+		o = s.taboption('advanced', form.Value, 'HostKeyAlias', _('Host key alias'),
+			_('Alias used to look up the host key instead of the real hostname.') + '<br />' +
+			_('OpenSSH only; Dropbear ignores this option.') +
+			_manSshConfig('HostKeyAlias')
+		);
+		o.optional = true;
+		o.modalonly = true;
+
+		o = s.taboption('advanced', form.ListValue, 'IdentitiesOnly', _('Identities only'),
+			_('Use only the identity files specified in this configuration.') + '<br />' +
+			_('OpenSSH only; Dropbear ignores this option.') +
+			_manSshConfig('IdentitiesOnly')
+		);
+		o.value('yes', _('Yes'));
+		o.value('no', _('No'));
+		o.optional = true;
+		o.modalonly = true;
+
+		o = s.taboption('advanced', form.ListValue, 'PasswordAuthentication', _('Password authentication'),
+			_('Allow password authentication.') + '<br />' +
+			_('This package is designed for key authentication; BatchMode is always enabled.') +
+			_manSshConfig('PasswordAuthentication')
+		);
+		o.value('yes', _('Yes'));
+		o.value('no', _('No'));
+		o.default = 'no';
+		o.modalonly = true;
+
+		o = s.taboption('advanced', form.Value, 'PreferredAuthentications', _('Preferred authentications'),
+			_('Comma-separated list of authentication methods to try.') + '<br />' +
+			_('OpenSSH only; Dropbear ignores this option.') +
+			_manSshConfig('PreferredAuthentications')
+		);
+		o.placeholder = 'publickey';
+		o.optional = true;
+		o.modalonly = true;
+
+		o = s.taboption('advanced', form.ListValue, 'PubkeyAuthentication', _('Public key authentication'),
+			_('Enable public key authentication.') + '<br />' +
+			_('OpenSSH only; Dropbear ignores this option.') +
+			_manSshConfig('PubkeyAuthentication')
+		);
+		o.value('yes', _('Yes'));
+		o.value('no', _('No'));
+		o.default = 'yes';
+		o.modalonly = true;
+
+		o = s.taboption('advanced', form.Value, 'UserKnownHostsFile', _('Known hosts file'),
+			_('File containing known host keys.') + '<br />' +
+			_('OpenSSH only; Dropbear ignores this option.') +
+			_manSshConfig('UserKnownHostsFile')
+		);
+		o.placeholder = '/root/.ssh/known_hosts';
+		o.optional = true;
 		o.modalonly = true;
 
 		o = s.taboption('advanced', form.Value, 'ProxyCommand', _('Proxy tunnel command'),

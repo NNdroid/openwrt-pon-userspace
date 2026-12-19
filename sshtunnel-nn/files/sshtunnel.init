@@ -26,19 +26,31 @@ append_string() {
 
 validate_server_section() {
 	uci_load_validate sshtunnel server "$1" "$2" \
+		'enabled:bool:1' \
 		'user:string(1)' \
 		'hostname:host' \
 		'port:port' \
 		'retrydelay:min(1):60' \
 		'PKCS11Provider:file' \
+		'AddressFamily:or("any", "inet", "inet6")' \
+		'BindAddress:or(host, "*")' \
 		'CheckHostIP:or("yes", "no")' \
 		'Compression:or("yes", "no")' \
+		'ConnectTimeout:min(1)' \
+		'ConnectionAttempts:min(1)' \
+		'ExitOnForwardFailure:or("yes", "no"):yes' \
+		'HostKeyAlias:string(1)' \
+		'IdentitiesOnly:or("yes", "no")' \
 		'IdentityFile:file' \
 		'LogLevel:or("QUIET", "FATAL", "ERROR", "INFO", "VERBOSE", "DEBUG", "DEBUG1", "DEBUG2", "DEBUG3")' \
+		'PasswordAuthentication:or("yes", "no")' \
+		'PreferredAuthentications:string(1)' \
+		'PubkeyAuthentication:or("yes", "no")' \
 		'ServerAliveCountMax:min(1)' \
 		'ServerAliveInterval:min(0)' \
 		'StrictHostKeyChecking:or("yes", "no", "accept-new"):accept-new' \
 		'TCPKeepAlive:or("yes", "no")' \
+		'UserKnownHostsFile:string(1)' \
 		'VerifyHostKeyDNS:or("yes", "no")' \
 		'ProxyCommand:string(1)'
 }
@@ -159,6 +171,11 @@ load_server() {
 
 	[ "$2" = 0 ] || { _err "server $server: validation failed"; return 1; }
 
+	# An explicitly disabled server keeps its tunnels in the configuration but
+	# does not start an SSH connection for them.
+	[ "$enabled" = 0 ] && { _log "server $server: disabled"; return 0; }
+	[ -n "$hostname" ] || { _err "server $server: missing hostname"; return 1; }
+
 	local ARGS_tunnels=""
 	local count=0
 
@@ -216,17 +233,29 @@ load_server() {
 	# configuration option" warnings, so only pass them to a real OpenSSH.
 	if [ "$CLIENT" = "openssh" ]; then
 		ARGS="$ARGS \
+	${AddressFamily:+-o AddressFamily=$AddressFamily} \
+	${BindAddress:+-o BindAddress=$BindAddress} \
 	${CheckHostIP:+-o CheckHostIP=$CheckHostIP} \
-	${VerifyHostKeyDNS:+-o VerifyHostKeyDNS=$VerifyHostKeyDNS} \
+	${ConnectTimeout:+-o ConnectTimeout=$ConnectTimeout} \
+	${ConnectionAttempts:+-o ConnectionAttempts=$ConnectionAttempts} \
+	${HostKeyAlias:+-o HostKeyAlias=$HostKeyAlias} \
+	${IdentitiesOnly:+-o IdentitiesOnly=$IdentitiesOnly} \
 	${LogLevel:+-o LogLevel=$LogLevel} \
+	${PasswordAuthentication:+-o PasswordAuthentication=$PasswordAuthentication} \
 	${PKCS11Provider:+-o PKCS11Provider=$PKCS11Provider} \
+	${PreferredAuthentications:+-o PreferredAuthentications=$PreferredAuthentications} \
+	${PubkeyAuthentication:+-o PubkeyAuthentication=$PubkeyAuthentication} \
 	${TCPKeepAlive:+-o TCPKeepAlive=$TCPKeepAlive} \
 	${ServerAliveCountMax:+-o ServerAliveCountMax=$ServerAliveCountMax} \
-	${StrictHostKeyChecking:+-o StrictHostKeyChecking=$StrictHostKeyChecking}"
+	${StrictHostKeyChecking:+-o StrictHostKeyChecking=$StrictHostKeyChecking} \
+	${UserKnownHostsFile:+-o UserKnownHostsFile=$UserKnownHostsFile} \
+	${VerifyHostKeyDNS:+-o VerifyHostKeyDNS=$VerifyHostKeyDNS}"
 	else
 		ARGS="$ARGS $db_StrictHostKeyChecking"
 	fi
-	ARGS="$ARGS -o ExitOnForwardFailure=yes -o BatchMode=yes"
+	# Keep the forward fail-fast so the reconnect loop can actually recover.
+	# BatchMode is intentional: this package only supports key authentication.
+	ARGS="$ARGS -o ExitOnForwardFailure=${ExitOnForwardFailure:-yes} -o BatchMode=yes"
 
 	# -n (redirect stdin from /dev/null) is OpenSSH-only and makes dbclient
 	# print "WARNING: Ignoring unknown option -n". -N (no remote command) is
@@ -240,11 +269,14 @@ load_server() {
 	# Persistent reconnect loop: keep the tunnel up across transient network
 	# drops instead of letting procd give up after a couple of quick failures
 	# (the previous "respawn 0 <delay> 1" stopped the instance permanently).
+	# A clean ssh exit is treated like a failure too: with -N the connection is
+	# the tunnel, so there is nothing to gain by stopping the instance.
 	# TERM/INT are forwarded to the ssh child so the service stops cleanly.
 	local delay="${retrydelay:-60}"
+	_log "server $server: starting watcher (retry delay ${delay}s)"
 	procd_open_instance "$server"
 	procd_set_param command /bin/sh -c '
-		trap "kill $sshpid 2>/dev/null; exit 0" TERM INT
+		trap "kill ${sshpid:-} 2>/dev/null; exit 0" TERM INT
 		while :; do
 			if [ -n "$3" ]; then
 				"$1" $2 -o "ProxyCommand=$3" & sshpid=$!
@@ -252,12 +284,15 @@ load_server() {
 				"$1" $2 & sshpid=$!
 			fi
 			wait $sshpid; rc=$?
-			[ $rc -eq 0 ] && exit 0
+			logger -p daemon.info -t sshtunnel "server $5: ssh exited with code $rc, retry in $4s"
 			sleep "$4"
 		done
-	' sshtunnel-watch "$PROG" "$ARGS" "$ProxyCommand" "$delay"
+	' sshtunnel-watch "$PROG" "$ARGS" "$ProxyCommand" "$delay" "$server"
 	procd_set_param stdout 1
 	procd_set_param stderr 1
+	# The watcher normally loops forever. Respawn only protects against the
+	# watcher itself being killed; retry/threshold are deliberately generous.
+	procd_set_param respawn 3600 5 0
 	procd_close_instance
 }
 

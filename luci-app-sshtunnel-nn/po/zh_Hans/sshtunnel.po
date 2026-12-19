@@ -533,3 +533,127 @@ msgstr "最近的 sshtunnel 系统日志（新的在前）。"
 
 msgid "Refresh"
 msgstr "刷新"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Disabled servers keep their configuration but no SSH connection is started for them."
+msgstr "禁用后配置仍会保留，但不会为这些服务器启动 SSH 连接。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Address family"
+msgstr "地址族"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Restrict the SSH connection to IPv4 or IPv6."
+msgstr "将 SSH 连接限制为 IPv4 或 IPv6。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Any"
+msgstr "任意"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Bind address"
+msgstr "绑定地址"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Local source address used for the outbound SSH connection."
+msgstr "发起 SSH 连接时使用的本地源地址。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Connect timeout"
+msgstr "连接超时"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Timeout in seconds for establishing the TCP connection."
+msgstr "建立 TCP 连接的超时时间（秒）。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Connection attempts"
+msgstr "连接尝试次数"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Number of connection attempts before giving up."
+msgstr "放弃前尝试连接的次数。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Exit on forward failure"
+msgstr "转发失败时退出"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Terminate the SSH connection when a requested forward cannot be established."
+msgstr "当请求的转发无法建立时终止 SSH 连接。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Keep this enabled so the watcher can reconnect when forwarding fails."
+msgstr "保持启用，以便转发失败时监控进程可以重新连接。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Host key alias"
+msgstr "主机密钥别名"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Alias used to look up the host key instead of the real hostname."
+msgstr "查找主机密钥时使用的别名，而不是真实主机名。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Identities only"
+msgstr "仅使用指定密钥"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Use only the identity files specified in this configuration."
+msgstr "仅使用此配置中指定的身份密钥文件。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Password authentication"
+msgstr "密码认证"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Allow password authentication."
+msgstr "允许密码认证。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "This package is designed for key authentication; BatchMode is always enabled."
+msgstr "本软件按密钥认证设计；BatchMode 始终启用。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Preferred authentications"
+msgstr "首选认证方式"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Comma-separated list of authentication methods to try."
+msgstr "要尝试的认证方式列表，以逗号分隔。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Public key authentication"
+msgstr "公钥认证"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Enable public key authentication."
+msgstr "启用公钥认证。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "Known hosts file"
+msgstr "已知主机文件"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_servers.js
+msgid "File containing known host keys."
+msgstr "保存已知主机密钥的文件。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/ssh_keys.js
+msgid "Fingerprint"
+msgstr "指纹"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/status.js
+msgid "Default"
+msgstr "默认"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/status.js
+msgid "No servers configured."
+msgstr "尚未配置任何服务器。"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/status.js
+msgid "Server Configuration"
+msgstr "服务器配置"
+
+#: applications/luci-app-sshtunnel/htdocs/luci-static/resources/view/sshtunnel/status.js
+msgid "Configured servers with detected SSH client and retry settings."
+msgstr "已配置的服务器，以及检测到的 SSH 客户端和重试设置。"

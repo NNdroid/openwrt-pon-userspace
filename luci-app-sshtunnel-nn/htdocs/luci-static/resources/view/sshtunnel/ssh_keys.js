@@ -20,11 +20,12 @@ return view.extend({
 			];
 			const sshKeyNames = _findAllPossibleIdKeys(entries);
 
-			// read pub keys
+			// read pub keys and their fingerprints
 			for (let sshKeyName of sshKeyNames) {
 				const sshPubKeyName = sshKeyName + '.pub';
 				tasks.push(Promise.resolve(sshKeyName));
 				tasks.push(_loadPublicKey(sshPubKeyName));
+				tasks.push(_loadFingerprint(sshPubKeyName));
 			}
 			return Promise.all(tasks);
 		});
@@ -72,11 +73,16 @@ function _findAllPossibleIdKeys(entries) {
 
 function _splitSshKeys(sshFiles) {
 	const sshKeys = {};
-	for (let i = 0; i < sshFiles.length; i++) {
+	for (let i = 0; i < sshFiles.length; i += 3) {
 		const sshKeyName = sshFiles[i];
-		i++; // next is a .pub content
-		const sshPub = sshFiles[i];
-		sshKeys[sshKeyName] = E('small', {}, [E('code', {}, sshPub)]);
+		const sshPub = sshFiles[i + 1];
+		const fingerprint = sshFiles[i + 2];
+
+		const children = [ E('code', {}, sshPub) ];
+		if (fingerprint)
+			children.push(E('div', { 'class': 'cbi-section-descr' }, [ fingerprint ]));
+
+		sshKeys[sshKeyName] = E('small', {}, children);
 	}
 	allSshKeys = sshKeys;
 	return sshKeys;
@@ -157,12 +163,26 @@ function _handleKeyGenSubmit(event) {
 		commandArgs = ['-t', 'ed25519', '-f', '/root/.ssh/' + keyName];
 	}
 	fs.exec(command, commandArgs).then(function (res) {
-		if (res.code === 0) {
-			// refresh the page to see the new key
-			location.reload();
-		} else {
+		if (res.code !== 0)
 			throw new Error(res.stdout + ' ' + res.stderr);
-		}
+
+		// ssh-keygen already creates a 600 private key, but dropbearkey may
+		// leave a permissive umask behind. Normalise both files explicitly.
+		return fs.exec('/bin/chmod', ['600', '/root/.ssh/' + keyName]);
+	}).then(function (res) {
+		if (res.code !== 0)
+			throw new Error(res.stdout + ' ' + res.stderr);
+
+		if (!hasSshKeygen)
+			return { code: 0 };
+
+		return fs.exec('/bin/chmod', ['644', '/root/.ssh/' + keyName + '.pub']);
+	}).then(function (res) {
+		if (res.code !== 0)
+			throw new Error(res.stdout + ' ' + res.stderr);
+
+		// refresh the page to see the new key
+		location.reload();
 	}).catch(function (e) {
 		document.body.scrollTop = document.documentElement.scrollTop = 0;
 		ui.addNotification(null, E('p', _('Unable to generate a key: %s').format(e.message)), 'error');
@@ -195,4 +215,28 @@ function _loadPublicKey(sshPubKeyName) {
 				}
 			}).catch(()=> '');
 		});
+}
+
+function _loadFingerprint(sshPubKeyName) {
+	const sshKeyName = sshPubKeyName.substring(0, sshPubKeyName.length - 4);
+	const pubPath = '/root/.ssh/' + sshPubKeyName;
+
+	return L.resolveDefault(fs.exec('/usr/bin/ssh-keygen', ['-lf', pubPath]), null).then(function (res) {
+		if (res && res.code === 0 && res.stdout) {
+			const first = res.stdout.trim().split('\n')[0];
+			return first ? _('Fingerprint') + ': ' + first : '';
+		}
+
+		// Dropbear keys have no .pub file, but dropbearkey -y prints a
+		// "Fingerprint: md5 ..." line together with the public key.
+		return L.resolveDefault(fs.exec('/usr/bin/dropbearkey', ['-y', '-f', '/root/.ssh/' + sshKeyName]), null)
+			.then(function (res2) {
+				if (!res2 || res2.code !== 0)
+					return '';
+				const m = /Fingerprint:\s*([^\n]+)/i.exec(res2.stdout || '');
+				return m ? _('Fingerprint') + ': ' + m[1].trim() : '';
+			});
+	}).catch(function () {
+		return '';
+	});
 }

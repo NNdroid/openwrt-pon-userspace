@@ -127,6 +127,29 @@ function _collectTunnels() {
 	return out;
 }
 
+function _collectServers(tunnels) {
+	const out = [];
+
+	uci.sections('sshtunnel', 'server', function (s, sid) {
+		const name = sid || s['.name'] || '';
+		out.push({
+			name: name,
+			enabled: (s.enabled === undefined || s.enabled === null) ? true : (s.enabled !== '0'),
+			hostname: s.hostname || '',
+			user: s.user || '',
+			port: s.port || '',
+			identityfile: s.IdentityFile || '',
+			retrydelay: s.retrydelay || '',
+			proxycommand: s.ProxyCommand || '',
+			tunnels: tunnels.filter(function (t) { return t.server === name; }).length,
+			client: null,
+			prog: null
+		});
+	});
+
+	return out;
+}
+
 /* Fallback used when the startup log has already scrolled out of the ring
  * buffer. The procd command is:
  *   /bin/sh -c <watch-script> sshtunnel-watch "$PROG" "$ARGS" ...
@@ -161,6 +184,25 @@ function _clientFromCommand(command) {
 function _clientFromLog(logs) {
 	for (let i = logs.length - 1; i >= 0; i--) {
 		const m = /using\s+(\S+)\s+\((\w+)\)/.exec(logs[i].msg);
+		if (m)
+			return { client: m[2], prog: m[1] };
+	}
+	return null;
+}
+
+/* The init script logs "server <name>: using <prog> (<client>)" once per
+ * instance. Match the server name first so a mixed OpenSSH/Dropbear setup is
+ * reported correctly instead of inheriting one global client. */
+function _clientFromLogForServer(logs, server) {
+	const prefix = 'server ' + server + ': using ';
+
+	for (let i = logs.length - 1; i >= 0; i--) {
+		const msg = logs[i].msg || '';
+		const idx = msg.indexOf(prefix);
+		if (idx < 0)
+			continue;
+
+		const m = /^(\S+)\s+\((\w+)\)/.exec(msg.substring(idx + prefix.length));
 		if (m)
 			return { client: m[2], prog: m[1] };
 	}
@@ -237,6 +279,7 @@ function load() {
 		const ports = _parseListeningPorts(res[2], res[3]);
 		const uptime = parseFloat(String(res[4] || '0').split(/\s+/)[0]) || 0;
 		const tunnels = _collectTunnels();
+		const servers = _collectServers(tunnels);
 
 		/* Only local/dynamic forwards bind a TCP port on this device. Counting
 		 * those is more useful than reporting every system-wide listener. */
@@ -270,6 +313,17 @@ function load() {
 					if (!client) client = _clientFromCommand(instances[n].command);
 			}
 
+			const clientsByServer = {};
+			for (let s of servers) {
+				const fromLog = _clientFromLogForServer(logs, s.name);
+				const fromCommand = _clientFromCommand(instances[s.name] && instances[s.name].command);
+				const detectedServer = fromLog || fromCommand;
+
+				s.client = detectedServer ? detectedServer.client : null;
+				s.prog = detectedServer ? detectedServer.prog : null;
+				clientsByServer[s.name] = s.client;
+			}
+
 			const durations = {};
 			for (let n of names) {
 				const t = startTimes[n];
@@ -286,6 +340,8 @@ function load() {
 				ports: ports,
 				tunnelListening: tunnelListening,
 				tunnels: tunnels,
+				servers: servers,
+				clientsByServer: clientsByServer,
 				client: client,
 				prog: prog,
 				durations: durations
@@ -390,6 +446,7 @@ function renderSummary(data) {
 	const running = data.names.filter(function (n) {
 		return data.instances[n] && data.instances[n].running;
 	}).length;
+	const enabledServers = (data.servers || []).filter(function (s) { return s.enabled; }).length;
 
 	const statusText = running > 0
 		? _('Running (%s instance(s))').format(running)
@@ -403,6 +460,8 @@ function renderSummary(data) {
 		E('div', { 'class': 'cbi-section-descr' }, [
 			E('strong', {}, [ _('Service') + ': ' ]),
 			_badge(statusText, running > 0),
+			' \u00b7 ',
+			E('strong', {}, [ _('Servers') + ': ' ]), String(enabledServers),
 			' \u00b7 ',
 			E('strong', {}, [ _('Client') + ': ' ]), clientText,
 			' \u00b7 ',
@@ -464,6 +523,7 @@ function renderFull(data) {
 			]),
 			_cell(inst.pid || ''),
 			_cell(data.durations[n] || ''),
+			_cell(data.clientsByServer[n] || ''),
 			E('td', { 'class': 'td' }, [ E('code', { 'style': 'word-break:break-all' }, cmd) ])
 		]);
 	});
@@ -473,7 +533,7 @@ function renderFull(data) {
 
 	const itable = irows.length > 0
 		? _table([
-			_('Server'), _('State'), _('PID'), _('Uptime'), _('Command Line')
+			_('Server'), _('State'), _('PID'), _('Uptime'), _('Client'), _('Command Line')
 		], irows)
 		: E('div', { 'class': 'cbi-section-descr' }, _('No running instances.'));
 
@@ -482,6 +542,35 @@ function renderFull(data) {
 		E('strong', {}, [ _('Client') + ': ' ]), clientText,
 		data.prog ? [ ' \u00b7 ', E('strong', {}, [ _('Program') + ': ' ]), data.prog ] : ''
 	], itable));
+
+	/* configured servers */
+	const srows = (data.servers || []).map(function (s) {
+		const client = (s.client === 'dropbear') ? 'Dropbear dbclient'
+			: (s.client === 'openssh') ? 'OpenSSH' : _('Unknown');
+
+		return E('tr', { 'class': 'tr' }, [
+			_cell(s.name),
+			E('td', { 'class': 'td' }, [ _badge(s.enabled ? _('Enabled') : _('Disabled'), s.enabled) ]),
+			_cell(s.hostname || '-'),
+			_cell(s.user || 'root'),
+			_cell(s.port || '22'),
+			_cell(s.identityfile || _('Default')),
+			_cell(s.retrydelay ? s.retrydelay + 's' : _('Default')),
+			_cell(client),
+			E('td', { 'class': 'td' }, [ E('code', { 'style': 'word-break:break-all' }, s.proxycommand || '-') ])
+		]);
+	});
+
+	const stable = srows.length > 0
+		? _table([
+			_('Server'), _('Enabled'), _('Hostname'), _('User'), _('Port'),
+			_('Identity Key'), _('Retry delay'), _('Client'), _('Proxy tunnel command')
+		], srows)
+		: E('div', { 'class': 'cbi-section-descr' }, _('No servers configured.'));
+
+	nodes.push(_section(_('Server Configuration'),
+		_('Configured servers with detected SSH client and retry settings.'),
+		stable));
 
 	nodes.push(renderForwardingTable(data));
 

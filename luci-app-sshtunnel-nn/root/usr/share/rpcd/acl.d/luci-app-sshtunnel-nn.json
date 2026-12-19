@@ -14,6 +14,8 @@
 				"/proc/*/stat": [ "read" ],
 				"/usr/bin/ssh-keygen": [ "list" ],
 				"/usr/bin/ssh-keygen *": [ "exec" ],
+				"/bin/chmod": [ "list" ],
+				"/bin/chmod *": [ "exec" ],
 				"/usr/bin/dropbearkey": [ "list" ],
 				"/usr/bin/dropbearkey *": [ "exec" ]
 			},
