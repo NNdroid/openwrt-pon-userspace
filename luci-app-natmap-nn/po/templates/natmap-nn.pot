@@ -1,0 +1,188 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8"
+
+msgid "Actual Bind Port"
+msgstr ""
+
+msgid "Arguments: public address, public port, IP4P, bind port, protocol, private address."
+msgstr ""
+
+msgid "Bind Port"
+msgstr ""
+
+msgid "Bind port"
+msgstr ""
+
+msgid "Congestion control"
+msgstr ""
+
+msgid "Create TCP/UDP port mappings from the ISP NAT public address to this device."
+msgstr ""
+
+msgid "Description"
+msgstr ""
+
+msgid "Destination TCP/UDP port. Set to 0 to reuse the public port."
+msgstr ""
+
+msgid "Destination host reachable from this device."
+msgstr ""
+
+msgid "Each section is one independent natmap instance. Several mappings can run at the same time."
+msgstr ""
+
+msgid "Enable"
+msgstr ""
+
+msgid "Executed when the mapped address changes."
+msgstr ""
+
+msgid "External IP"
+msgstr ""
+
+msgid "External Port"
+msgstr ""
+
+msgid "For TCP mode. A public HTTP server used to hold the bound port."
+msgstr ""
+
+msgid "For TCP mode. TCP congestion control algorithm used by natmap."
+msgstr ""
+
+msgid "For UDP mode. Check the mapping every N keep-alive intervals."
+msgstr ""
+
+msgid "Forward mode"
+msgstr ""
+
+msgid "Forward target"
+msgstr ""
+
+msgid "Forward target port"
+msgstr ""
+
+msgid "Forward timeout"
+msgstr ""
+
+msgid "Full cone NAT (NAT-1) is required. Open the bind port on the WAN input chain in the firewall."
+msgstr ""
+
+msgid "Fwmark"
+msgstr ""
+
+msgid "Grant access to LuCI app natmap-nn"
+msgstr ""
+
+msgid "HTTP server"
+msgstr ""
+
+msgid "Host or address, optionally with a port."
+msgstr ""
+
+msgid "IP4P"
+msgstr ""
+
+msgid "IPv4 and IPv6"
+msgstr ""
+
+msgid "IPv4 only"
+msgstr ""
+
+msgid "IPv6 only"
+msgstr ""
+
+msgid "Idle timeout in seconds for forwarded connections."
+msgstr ""
+
+msgid "Instance"
+msgstr ""
+
+msgid "Interface"
+msgstr ""
+
+msgid "Keep-alive interval"
+msgstr ""
+
+msgid "Let natmap accept incoming connections and forward them to a local target."
+msgstr ""
+
+msgid "Local port to keep open. A range such as 8000-8100 is also supported."
+msgstr ""
+
+msgid "Log stderr"
+msgstr ""
+
+msgid "Log stdout"
+msgstr ""
+
+msgid "Mapped addresses are published by natmap-nn into %s."
+msgstr ""
+
+msgid "Mappings"
+msgstr ""
+
+msgid "Mark STUN/HTTP outbound traffic, for example 0x1 or 1."
+msgstr ""
+
+msgid "NATMap"
+msgstr ""
+
+msgid "No running NATMap instances."
+msgstr ""
+
+msgid "Notify script"
+msgstr ""
+
+msgid "Optional note to identify this mapping."
+msgstr ""
+
+msgid "PID"
+msgstr ""
+
+msgid "Private Address"
+msgstr ""
+
+msgid "Protocol"
+msgstr ""
+
+msgid "Randomly allocation ports"
+msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "Replace the example.com placeholder with a server you trust."
+msgstr ""
+
+msgid "Restrict to address family"
+msgstr ""
+
+msgid "Running"
+msgstr ""
+
+msgid "Runtime Status"
+msgstr ""
+
+msgid "STUN check cycle"
+msgstr ""
+
+msgid "STUN server"
+msgstr ""
+
+msgid "Seconds between keep-alive packets. Leave empty to use the natmap default."
+msgstr ""
+
+msgid "State"
+msgstr ""
+
+msgid "Stopped"
+msgstr ""
+
+msgid "Uptime"
+msgstr ""
+
+msgid "With a single bind port natmap uses any free port; with a range it picks a random port inside the range."
+msgstr ""
+
+msgid "NATMap NN"
+msgstr ""

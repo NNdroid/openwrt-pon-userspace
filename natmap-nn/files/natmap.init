@@ -1,0 +1,195 @@
+#!/bin/sh /etc/rc.common
+
+START=99
+USE_PROCD=1
+
+NAME=natmap-nn
+CONFIG=natmap
+PROG=/usr/bin/$NAME
+STATUS_PATH=/var/run/natmap-nn
+
+_log() {
+	logger -p daemon.info -t "$NAME" "$@"
+}
+
+_warn() {
+	logger -p daemon.warning -t "$NAME" "$@"
+}
+
+validate_section_natmap() {
+	uci_load_validate "$CONFIG" natmap "$1" "$2" \
+		'enable:bool:0' \
+		'description:string' \
+		'family:string' \
+		'udp_mode:bool:0' \
+		'interface:string' \
+		'interval:and(uinteger, min(1))' \
+		'stun_cycle:uinteger' \
+		'stun_server:string' \
+		'http_server:string' \
+		'fwmark:string' \
+		'port:or(port, portrange)' \
+		'port_random:bool:0' \
+		'forward_target:host' \
+		'forward_port:uinteger' \
+		'forward_timeout:and(uinteger, min(1))' \
+		'forward_congestion:string' \
+		'notify_script:string' \
+		'log_stdout:bool:1' \
+		'log_stderr:bool:1'
+}
+
+load_interfaces() {
+	local enable interface
+
+	config_get_bool enable "$1" enable 0
+	config_get interface "$1" interface
+
+	[ "$enable" = 1 ] && [ -n "$interface" ] && interfaces=" $interface $interfaces"
+}
+
+natmap_instance() {
+	local section="$1"
+
+	[ "$2" = 0 ] || {
+		_warn "section $section: validation failed, skipped"
+		return 0
+	}
+
+	# Returning 0 is important: config_foreach stops on a non-zero callback,
+	# so a disabled section must not hide the enabled sections after it.
+	[ "$enable" = 0 ] && return 0
+
+	case "$family" in
+		''|ipv4|ipv6) ;;
+		*)
+			_warn "section $section: invalid family '$family', ignoring"
+			family=''
+			;;
+	esac
+
+	[ -n "$port" ] || {
+		_warn "section $section: no bind port configured, skipped"
+		return 0
+	}
+
+	if [ "$udp_mode" = 1 ]; then
+		[ -n "$stun_server" ] || {
+			_warn "section $section: UDP mode requires a STUN server, skipped"
+			return 0
+		}
+	else
+		[ -n "$stun_server" ] && [ -n "$http_server" ] || {
+			_warn "section $section: TCP mode requires STUN and HTTP servers, skipped"
+			return 0
+		}
+	fi
+
+	local bind_port="$port"
+	if [ "$port_random" = 1 ]; then
+		case "$port" in
+			*-*)
+				# natmap uses '~' for random allocation inside a range.
+				bind_port="${port%-*}~${port#*-}"
+				;;
+			*)
+				# A single port cannot be randomised, ask natmap for any port.
+				bind_port=0
+				;;
+		esac
+	fi
+
+	local forward_port_effective="${forward_port:-0}"
+	case "$forward_port_effective" in
+		''|*[!0-9]*)
+			_warn "section $section: invalid forward port '$forward_port', using 0"
+			forward_port_effective=0
+			;;
+	esac
+	[ "$forward_port_effective" -le 65535 ] || {
+		_warn "section $section: forward port out of range, using 0"
+		forward_port_effective=0
+	}
+
+	if [ -n "$notify_script" ] && [ ! -x "$notify_script" ]; then
+		_warn "section $section: notify script '$notify_script' is not executable"
+	fi
+
+	procd_open_instance "$section"
+	procd_append_param command "$PROG"
+
+	[ -n "$interval" ] && procd_append_param command -k "$interval"
+	[ -n "$stun_cycle" ] && procd_append_param command -c "$stun_cycle"
+	[ -n "$stun_server" ] && procd_append_param command -s "$stun_server"
+	[ -n "$http_server" ] && procd_append_param command -h "$http_server"
+	[ -n "$fwmark" ] && procd_append_param command -f "$fwmark"
+	procd_append_param command -b "$bind_port"
+
+	[ "$family" = ipv4 ] && procd_append_param command -4
+	[ "$family" = ipv6 ] && procd_append_param command -6
+	[ "$udp_mode" = 1 ] && procd_append_param command -u
+
+	if [ -n "$interface" ]; then
+		local ifname
+		network_get_device ifname "$interface" || ifname="$interface"
+		procd_append_param command -i "$ifname"
+		procd_append_param netdev "$ifname"
+	fi
+
+	if [ -n "$forward_target" ]; then
+		procd_append_param command -t "$forward_target" -p "$forward_port_effective"
+		[ -n "$forward_timeout" ] && procd_append_param command -T "$forward_timeout"
+		[ -n "$forward_congestion" ] && [ "$udp_mode" != 1 ] &&
+			procd_append_param command -C "$forward_congestion"
+	fi
+
+	[ -n "$notify_script" ] && procd_set_param env "NOTIFY_SCRIPT=$notify_script"
+	procd_append_param command -e /usr/lib/natmap-nn/update.sh
+
+	procd_set_param respawn 3600 5 0
+	procd_set_param stdout "${log_stdout:-1}"
+	procd_set_param stderr "${log_stderr:-1}"
+	procd_close_instance
+
+	_log "section $section: started -b $bind_port${forward_target:+ -t $forward_target:$forward_port_effective}"
+}
+
+clear_status_files() {
+	[ -d "$STATUS_PATH" ] || return 0
+	rm -f "$STATUS_PATH"/*.json "$STATUS_PATH"/*.json.tmp
+}
+
+service_triggers() {
+	local interfaces
+
+	procd_add_reload_trigger "$CONFIG"
+
+	config_load "$CONFIG"
+	config_foreach load_interfaces natmap
+
+	local n
+	for n in $interfaces; do
+		procd_add_reload_interface_trigger "$n"
+	done
+
+	procd_add_validation validate_section_natmap
+}
+
+start_service() {
+	. /lib/functions/network.sh
+
+	mkdir -p "$STATUS_PATH"
+	clear_status_files
+
+	config_load "$CONFIG"
+	config_foreach validate_section_natmap natmap natmap_instance
+}
+
+reload_service() {
+	stop
+	start
+}
+
+service_stopped() {
+	clear_status_files
+}

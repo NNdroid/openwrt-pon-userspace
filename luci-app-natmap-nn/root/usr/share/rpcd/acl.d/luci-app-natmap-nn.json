@@ -1,0 +1,20 @@
+{
+	"luci-app-natmap-nn": {
+		"description": "Grant access to LuCI app natmap-nn",
+		"read": {
+			"file": {
+				"/var/run/natmap-nn/*": [ "read" ],
+				"/tmp/run/natmap-nn/*": [ "read" ],
+				"/proc/*/stat": [ "read" ],
+				"/proc/uptime": [ "read" ]
+			},
+			"ubus": {
+				"service": [ "list" ]
+			},
+			"uci": [ "natmap" ]
+		},
+		"write": {
+			"uci": [ "natmap" ]
+		}
+	}
+}

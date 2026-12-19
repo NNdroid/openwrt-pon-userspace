@@ -1,0 +1,12 @@
+{
+	"admin/services/natmap-nn": {
+		"title": "NATMap NN",
+		"action": {
+			"type": "view",
+			"path": "natmap-nn"
+		},
+		"depends": {
+			"acl": [ "luci-app-natmap-nn" ]
+		}
+	}
+}
