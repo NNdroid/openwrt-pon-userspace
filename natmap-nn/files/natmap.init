@@ -21,7 +21,7 @@ validate_section_natmap() {
 		'enable:bool:0' \
 		'description:string' \
 		'family:string' \
-		'udp_mode:bool:0' \
+		'udp_mode:bool:1' \
 		'interface:string' \
 		'interval:and(uinteger, min(1))' \
 		'stun_cycle:uinteger' \

@@ -196,9 +196,13 @@ return view.extend({
 		o.editable = true;
 		o.modalonly = false;
 		o.textvalue = function (section_id) {
-			const cval = this.cfgvalue(section_id);
+			let cval = this.cfgvalue(section_id);
+			if (cval === null || cval === undefined || cval === '')
+				cval = this.default;
+
+			cval = String(cval);
 			const i = this.keylist.indexOf(cval);
-			return this.vallist[i];
+			return (i >= 0 && this.vallist[i]) ? this.vallist[i] : 'UDP';
 		};
 
 		o = s.option(form.Value, 'port', _('Bind port'),
