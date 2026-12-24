@@ -59,6 +59,16 @@ var ST_STYLE = [
 	'.st-ui .st-badge { display: inline-block; padding: .05rem .5rem; border-radius: 999px; border: 1px solid transparent; font-size: .82em; font-weight: 600; line-height: 1.5; white-space: nowrap; }',
 	'.st-ui .st-badge-ok { color: var(--success-color-high, #2e7d32); background: rgba(46,125,50,.12); border-color: rgba(46,125,50,.35); }',
 	'.st-ui .st-badge-bad { color: var(--error-color-high, #c62828); background: rgba(198,40,40,.12); border-color: rgba(198,40,40,.35); }',
+	'.st-ui .st-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: .65rem; padding: 0 .6rem .65rem; }',
+	'.st-ui .st-item { border: 1px solid var(--border-color-medium, rgba(127,127,127,.26)); border-radius: 8px; background: var(--background-color-high, rgba(127,127,127,.05)); padding: .6rem .75rem; min-width: 0; }',
+	'.st-ui .st-item-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .45rem; font-weight: 600; word-break: break-word; }',
+	'.st-ui .st-kv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .35rem .75rem; }',
+	'.st-ui .st-kv { min-width: 0; }',
+	'.st-ui .st-kv-label { display: block; font-size: .75rem; line-height: 1.2; opacity: .75; margin-bottom: .1rem; }',
+	'.st-ui .st-kv-value { display: block; font-size: .9rem; word-break: break-word; }',
+	'.st-ui .st-block { margin-top: .5rem; padding-top: .45rem; border-top: 1px dashed var(--border-color-low, rgba(127,127,127,.2)); }',
+	'.st-ui .st-block-label { font-size: .75rem; opacity: .75; margin-bottom: .2rem; }',
+	'.st-ui .st-code-block { display: block; margin: 0; padding: .35rem .45rem; border-radius: 6px; background: rgba(127,127,127,.10); font-family: var(--font-family-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: .82em; line-height: 1.4; white-space: pre-wrap; word-break: break-all; max-height: 9rem; overflow: auto; }',
 	'@media (max-width: 640px) {',
 	'  .st-ui { gap: .7rem; }',
 	'  .st-ui .st-card > h3 { margin: .65rem .7rem .2rem; }',
@@ -66,6 +76,8 @@ var ST_STYLE = [
 	'  .st-ui .st-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }',
 	'  .st-ui .st-summary-link { justify-content: stretch; }',
 	'  .st-ui .st-summary-link .btn { width: 100%; }',
+	'  .st-ui .st-items { grid-template-columns: 1fr; padding: 0 .55rem .55rem; }',
+	'  .st-ui .st-kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }',
 	'  .st-ui .st-table-wrap { overflow-x: visible; }',
 	'  .st-ui table.st-table.st-wide { min-width: 0; }',
 	'  .st-ui table.st-table, .st-ui table.st-table tbody { display: block; width: 100%; }',
@@ -497,6 +509,28 @@ function _summaryItem(label, value) {
 	]);
 }
 
+function _kv(label, value) {
+	return E('div', { 'class': 'st-kv' }, [
+		E('span', { 'class': 'st-kv-label' }, label),
+		E('span', { 'class': 'st-kv-value' }, [
+			value && value.nodeType ? value :
+				String(value == null || value === '' ? '-' : value)
+		])
+	]);
+}
+
+function _codeBlock(label, value) {
+	return E('div', { 'class': 'st-block' }, [
+		E('div', { 'class': 'st-block-label' }, label),
+		E('code', { 'class': 'st-code-block' }, value || '-')
+	]);
+}
+
+function _clientLabel(client) {
+	return (client === 'dropbear') ? 'Dropbear dbclient'
+		: (client === 'openssh') ? 'OpenSSH' : _('Unknown');
+}
+
 /* Lightweight one-line summary shared by the Servers and SSH Tunnels pages. */
 function renderSummary(data) {
 	if (!data.available)
@@ -519,9 +553,7 @@ function renderSummary(data) {
 		? _('Running (%s instance(s))').format(running)
 		: _('Not running');
 
-	const clientText = (data.client === 'dropbear')
-		? 'Dropbear dbclient'
-		: (data.client === 'openssh') ? 'OpenSSH' : _('Unknown');
+	const clientText = _clientLabel(data.client);
 
 	return E('div', { 'class': 'st-ui' }, [
 		_style(),
@@ -582,29 +614,28 @@ function renderFull(data) {
 	}
 
 	/* service / instances */
-	const irows = data.names.map(function (n) {
+	const icards = data.names.map(function (n) {
 		const inst = data.instances[n] || {};
 		const cmd = Array.isArray(inst.command) ? inst.command.join(' ') : String(inst.command || '');
 
-		return E('tr', { 'class': 'tr' }, [
-			_cell(n),
-			E('td', { 'class': 'td' }, [
+		return E('div', { 'class': 'st-item' }, [
+			E('div', { 'class': 'st-item-head' }, [
+				E('span', {}, n),
 				_badge(inst.running ? _('Running') : _('Stopped'), !!inst.running)
 			]),
-			_cell(inst.pid || ''),
-			_cell(data.durations[n] || ''),
-			_cell(data.clientsByServer[n] || ''),
-			E('td', { 'class': 'td' }, [ E('code', { 'style': 'word-break:break-all' }, cmd) ])
+			E('div', { 'class': 'st-kv-grid' }, [
+				_kv(_('PID'), inst.pid || '-'),
+				_kv(_('Uptime'), data.durations[n] || '-'),
+				_kv(_('Client'), data.clientsByServer[n] || _('Unknown'))
+			]),
+			_codeBlock(_('Command Line'), cmd)
 		]);
 	});
 
-	const clientText = (data.client === 'dropbear') ? 'Dropbear dbclient'
-		: (data.client === 'openssh') ? 'OpenSSH' : _('Unknown');
+	const clientText = _clientLabel(data.client);
 
-	const itable = irows.length > 0
-		? _table([
-			_('Server'), _('State'), _('PID'), _('Uptime'), _('Client'), _('Command Line')
-		], irows, { wide: true })
+	const itable = icards.length > 0
+		? E('div', { 'class': 'st-items' }, icards)
 		: E('div', { 'class': 'cbi-section-descr' }, _('No running instances.'));
 
 	nodes.push(_section(_('Service Status'), [
@@ -614,28 +645,26 @@ function renderFull(data) {
 	], itable));
 
 	/* configured servers */
-	const srows = (data.servers || []).map(function (s) {
-		const client = (s.client === 'dropbear') ? 'Dropbear dbclient'
-			: (s.client === 'openssh') ? 'OpenSSH' : _('Unknown');
-
-		return E('tr', { 'class': 'tr' }, [
-			_cell(s.name),
-			E('td', { 'class': 'td' }, [ _badge(s.enabled ? _('Enabled') : _('Disabled'), s.enabled) ]),
-			_cell(s.hostname || '-'),
-			_cell(s.user || 'root'),
-			_cell(s.port || '22'),
-			_cell(s.identityfile || _('Default')),
-			_cell(s.retrydelay ? s.retrydelay + 's' : _('Default')),
-			_cell(client),
-			E('td', { 'class': 'td' }, [ E('code', { 'style': 'word-break:break-all' }, s.proxycommand || '-') ])
+	const scards = (data.servers || []).map(function (s) {
+		return E('div', { 'class': 'st-item' }, [
+			E('div', { 'class': 'st-item-head' }, [
+				E('span', {}, s.name),
+				_badge(s.enabled ? _('Enabled') : _('Disabled'), s.enabled)
+			]),
+			E('div', { 'class': 'st-kv-grid' }, [
+				_kv(_('Hostname'), s.hostname || '-'),
+				_kv(_('User'), s.user || 'root'),
+				_kv(_('Port'), s.port || '22'),
+				_kv(_('Identity Key'), s.identityfile || _('Default')),
+				_kv(_('Retry delay'), s.retrydelay ? s.retrydelay + 's' : _('Default')),
+				_kv(_('Client'), _clientLabel(s.client))
+			]),
+			_codeBlock(_('Proxy tunnel command'), s.proxycommand)
 		]);
 	});
 
-	const stable = srows.length > 0
-		? _table([
-			_('Server'), _('Enabled'), _('Hostname'), _('User'), _('Port'),
-			_('Identity Key'), _('Retry delay'), _('Client'), _('Proxy tunnel command')
-		], srows, { wide: true })
+	const stable = scards.length > 0
+		? E('div', { 'class': 'st-items' }, scards)
 		: E('div', { 'class': 'cbi-section-descr' }, _('No servers configured.'));
 
 	nodes.push(_section(_('Server Configuration'),
