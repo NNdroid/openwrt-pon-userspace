@@ -50,7 +50,11 @@ var NM_STYLE = [
 	'  .nm-ui table.cbi-section-table { min-width: 760px; }',
 	'  .nm-ui .nm-actions .btn { width: 100%; }',
 	'  .nm-ui .nm-items { grid-template-columns: 1fr; padding: 0 .55rem .55rem; }',
-	'  .nm-ui .nm-kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }',
+	'  .nm-ui .nm-kv-grid { grid-template-columns: 1fr; gap: 0; }',
+	'  .nm-ui .nm-kv { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; padding: .35rem 0; border-top: 1px solid var(--border-color-low, rgba(127,127,127,.14)); }',
+	'  .nm-ui .nm-kv:first-child { border-top: none; }',
+	'  .nm-ui .nm-kv-label { flex: 0 0 38%; margin-bottom: 0; }',
+	'  .nm-ui .nm-kv-value { flex: 1 1 auto; min-width: 0; text-align: right; }',
 	'}'
 ].join('\n');
 
