@@ -68,7 +68,8 @@ function load() {
 		L.resolveDefault(fs.trimmed('/proc/uptime'), '0 0'),
 		L.resolveDefault(uci.load(UCI_CONFIG), null)
 	]).then(function (res) {
-		const svc = (res[0] && res[0][SERVICE]) || {};
+		const raw = L.isObject(res[0]) ? res[0] : {};
+		const svc = (raw[SERVICE] && typeof raw[SERVICE] === 'object') ? raw[SERVICE] : raw;
 		const instances = L.isObject(svc.instances) ? svc.instances : {};
 		const names = Object.keys(instances);
 		const uptime = parseFloat(String(res[1] || '0').split(/\s+/)[0]) || 0;
