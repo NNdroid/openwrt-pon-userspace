@@ -7,7 +7,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=natmap-nn
 PKG_VERSION:=20261109
-PKG_RELEASE:=5
+PKG_RELEASE:=6
 
 # Upstream archive keeps the original project name; only the package is renamed.
 PKG_SOURCE:=natmap-$(PKG_VERSION).tar.xz
@@ -40,10 +40,10 @@ endef
 
 MAKE_FLAGS += REV_ID="$(PKG_VERSION)"
 
-# Keep the UCI config file name /etc/config/natmap, but all sections use
-# the "natmap-nn" section type written by the LuCI app.
+# Use a dedicated UCI config file so this fork never collides with the
+# upstream natmap package; sections use the "natmap-nn" section type.
 define Package/natmap-nn/conffiles
-/etc/config/natmap
+/etc/config/natmap-nn
 endef
 
 define Package/natmap-nn/install
@@ -54,7 +54,7 @@ define Package/natmap-nn/install
 	$(INSTALL_BIN) ./files/natmap-update.sh $(1)/usr/lib/natmap-nn/update.sh
 
 	$(INSTALL_DIR) $(1)/etc/config/
-	$(INSTALL_CONF) ./files/natmap.config $(1)/etc/config/natmap
+	$(INSTALL_CONF) ./files/natmap.config $(1)/etc/config/natmap-nn
 
 	$(INSTALL_DIR) $(1)/etc/init.d/
 	$(INSTALL_BIN) ./files/natmap.init $(1)/etc/init.d/natmap-nn

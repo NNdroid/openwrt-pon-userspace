@@ -7,7 +7,7 @@
 'require tools.widgets as widgets';
 
 const SERVICE = 'natmap-nn';
-const UCI_CONFIG = 'natmap';
+const UCI_CONFIG = 'natmap-nn';
 const STATUS_PATH = '/var/run/natmap-nn/';
 const CLK_TCK = 100;
 

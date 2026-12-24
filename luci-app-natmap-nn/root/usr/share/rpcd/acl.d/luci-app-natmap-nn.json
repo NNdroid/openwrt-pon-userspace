@@ -11,10 +11,10 @@
 			"ubus": {
 				"service": [ "list" ]
 			},
-			"uci": [ "natmap" ]
+			"uci": [ "natmap-nn" ]
 		},
 		"write": {
-			"uci": [ "natmap" ]
+			"uci": [ "natmap-nn" ]
 		}
 	}
 }

@@ -4,7 +4,7 @@ START=99
 USE_PROCD=1
 
 NAME=natmap-nn
-CONFIG=natmap
+CONFIG=natmap-nn
 PROG=/usr/bin/$NAME
 STATUS_PATH=/var/run/natmap-nn
 
