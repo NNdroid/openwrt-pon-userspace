@@ -1097,3 +1097,9 @@ msgstr "38/54 字节 CTC 复合值"
 
 msgid "Selects the value sent in CTC leaf 0xC7/0x0001 and shown as the actual ONU SN. Active uses the driver serial; composite uses vendor, model, MAC and version fields. Takes effect after the PON daemon restarts."
 msgstr "选择 CTC 属性 0xC7/0x0001 实际发送、并在界面显示为 ONU SN 的值。Active 使用驱动 latch 的 serial；composite 使用厂商、型号、MAC 和版本字段拼接。PON 守护进程重启后生效。"
+
+msgid "Optical module"
+msgstr "光模块"
+
+msgid "ALCL HGU port layout"
+msgstr "ALCL HGU 端口布局"
