@@ -33,6 +33,13 @@ var PON_STYLE = [
 	'#pon-status .pon-badge-bad { color: var(--error-color-high, #c62828); background: rgba(198,40,40,.12); border-color: rgba(198,40,40,.35); }',
 	'#pon-status .pon-badge-warn { color: var(--warning-color-high, #b26a00); background: rgba(239,108,0,.12); border-color: rgba(239,108,0,.35); }',
 	'#pon-status .pon-badge-muted { color: var(--text-color-medium, #6b7280); background: rgba(127,127,127,.12); border-color: rgba(127,127,127,.28); }',
+	'#pon-status.pon-compact .pon-advanced { display: none !important; }',
+	'#pon-status.pon-hide-empty .pon-row-empty { display: none !important; }',
+	'#pon-status-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .55rem .85rem; margin-bottom: .75rem; border: 1px solid var(--border-color-medium, rgba(127,127,127,.28)); border-radius: 8px; background: var(--background-color-high, rgba(127,127,127,.04)); font-size: .9rem; }',
+	'#pon-status-toolbar .pon-toolbar-title { font-weight: 600; }',
+	'#pon-status-toolbar .pon-opt { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; white-space: nowrap; }',
+	'#pon-status-toolbar .pon-toolbar-spacer { flex: 1 1 auto; }',
+	'#pon-status-toolbar .cbi-button { padding: .25rem .7rem; font-size: .85rem; }',
 	'@media (max-width: 600px) {',
 	'  #pon-status table.pon-table td { padding: .4rem .6rem; }',
 	'  #pon-status table.pon-table td.pon-key { width: 46%; }',
@@ -41,6 +48,80 @@ var PON_STYLE = [
 
 function styleNode() {
 	return E('style', {}, PON_STYLE);
+}
+
+var PREF_KEY = 'luci.pon.status.display';
+var prefs = (function() {
+	try {
+		var parsed = JSON.parse(window.localStorage.getItem(PREF_KEY) || '{}');
+		return (parsed && typeof parsed === 'object') ? parsed : {};
+	} catch (e) {
+		return {};
+	}
+})();
+
+function savePrefs() {
+	try {
+		window.localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+	} catch (e) {}
+}
+
+function applyPrefs(container) {
+	container.classList.toggle('pon-compact', prefs.compact === true);
+	container.classList.toggle('pon-hide-empty', prefs.hideEmpty === true);
+}
+
+function displayOptionsToolbar(container) {
+	function option(label, key) {
+		var input = E('input', { 'type': 'checkbox' });
+
+		input.checked = prefs[key] === true;
+		input.addEventListener('change', function() {
+			prefs[key] = input.checked;
+			savePrefs();
+			applyPrefs(container);
+		});
+
+		return E('label', { 'class': 'pon-opt' }, [ input, ' ', label ]);
+	}
+
+	function action(label, handler) {
+		return E('button', {
+			'type': 'button',
+			'class': 'btn cbi-button cbi-button-neutral',
+			'click': handler
+		}, label);
+	}
+
+	return E('div', { 'id': 'pon-status-toolbar' }, [
+		E('span', { 'class': 'pon-toolbar-title' }, _('Display options')),
+		option(_('Compact mode'), 'compact'),
+		option(_('Hide unavailable fields'), 'hideEmpty'),
+		E('span', { 'class': 'pon-toolbar-spacer' }),
+		action(_('Expand all'), function() {
+			container.querySelectorAll('details[data-pon-details]').forEach(function(node) {
+				node.open = true;
+			});
+		}),
+		action(_('Collapse all'), function() {
+			container.querySelectorAll('details[data-pon-details]').forEach(function(node) {
+				node.open = false;
+			});
+		})
+	]);
+}
+
+function isUnavailableValue(text) {
+	switch (text) {
+	case _('Not supported'):
+	case _('Not applicable'):
+	case _('Not provisioned'):
+	case _('Not reported'):
+	case _('Not negotiated'):
+		return true;
+	default:
+		return false;
+	}
 }
 
 function badge(text, tone) {
@@ -497,9 +578,18 @@ function loadStatus() {
 	});
 }
 
-function row(label, value) {
+function row(label, value, options) {
 	var content = value == null || value === '' ? _('Unknown') : value;
-	return E('tr', { 'class': 'tr' }, [
+	var text = content && content.nodeType ?
+		(content.textContent || content.innerText || '') : String(content);
+	var cls = 'tr';
+
+	if (options && options.advanced)
+		cls += ' pon-advanced';
+	if (isUnavailableValue(text))
+		cls += ' pon-row-empty';
+
+	return E('tr', { 'class': cls }, [
 		E('td', { 'class': 'td left pon-key' }, label),
 		E('td', { 'class': 'td left pon-val' },
 			[ content && content.nodeType ? content : String(content) ])
@@ -534,9 +624,9 @@ function statusTable(title, rows, headBadge) {
 	]);
 }
 
-function detailsTable(title, rows, instance) {
+function detailsTable(title, rows, instance, advanced) {
 	return E('details', {
-		'class': 'pon-card pon-details',
+		'class': 'pon-card pon-details' + (advanced ? ' pon-advanced' : ''),
 		'data-pon-details': instance
 	}, [
 		E('summary', {}, [ E('span', { 'class': 'pon-card-title' }, title) ]),
@@ -614,8 +704,8 @@ function renderLine(item) {
 
 	main.push(
 		row(_('Line state'), displayLifecycle(line.lifecycle)),
-		row(_('Optical signal detected'), displayBoolean(line.optical_signal)),
-		row(_('Receiver active'), displayBoolean(line.rx_active)),
+		row(_('Optical signal detected'), displayBoolean(line.optical_signal), { advanced: true }),
+		row(_('Receiver active'), displayBoolean(line.rx_active), { advanced: true }),
 		row(_('Receive optical power'), displayFrontendMetric(
 			frontend, 'rx_power_dbm', 'dBm')),
 		row(_('Transmit optical power'), displayFrontendMetric(
@@ -623,11 +713,12 @@ function renderLine(item) {
 		row(_('Optical frontend temperature'), displayFrontendMetric(
 			frontend, 'temperature_celsius', '°C')),
 		row(_('Optical frontend voltage'), displayFrontendMetric(
-			frontend, 'voltage_volts', 'V')),
+			frontend, 'voltage_volts', 'V'), { advanced: true }),
 		row(_('Optical frontend TX bias'), displayFrontendMetric(
-			frontend, 'tx_bias_ma', 'mA')),
+			frontend, 'tx_bias_ma', 'mA'), { advanced: true }),
 		row(_('Optical TX path ready'), frontend.error ?
-			_('Read failed') : displayOptionalBoolean(frontend, 'tx_path_ready'))
+			_('Read failed') : displayOptionalBoolean(frontend, 'tx_path_ready'),
+			{ advanced: true })
 	);
 	if (isEponMode(mode.shown)) {
 		main.push(
@@ -656,7 +747,7 @@ function renderLine(item) {
 		];
 	} else {
 		main.push(
-			row(_('PHY ready'), displayBoolean(line.phy_ready)),
+			row(_('PHY ready'), displayBoolean(line.phy_ready), { advanced: true }),
 			row(mode.shown === 'gpon' ? _('GTC state') : _('XGTC state'),
 				displaySync(line.xgtc_sync)),
 			row(_('ONU state'), displayOnuState(registration.onu_state)),
@@ -683,13 +774,13 @@ function renderLine(item) {
 		E('div', { 'class': 'pon-summary' }, summary),
 		statusTable(title, main, headBadge),
 		detailsTable(isEponMode(mode.shown) ? _('EPON line counters and diagnostics') :
-			_('ITU-T PON counters and diagnostics'), details, key('counters')),
+			_('ITU-T PON counters and diagnostics'), details, key('counters'), true),
 		detailsTable(_('Frontend and line details'), [
 			row(_('Last start error'), displayStartError(line.last_start_error)),
-			row(_('PCS profile'), line.pcs_profile_valid ? line.pcs_profile : _('Not configured')),
-			row(_('Calibration state'), calibration),
+			row(_('PCS profile'), line.pcs_profile_valid ? line.pcs_profile : _('Not configured'), { advanced: true }),
+			row(_('Calibration state'), calibration, { advanced: true }),
 			row(_('Frontend TX gate enabled'), frontend.error ?
-				_('Read failed') : displayBoolean(frontend.tx_gate_enabled)),
+				_('Read failed') : displayBoolean(frontend.tx_gate_enabled), { advanced: true }),
 			row(_('Serial number configured'), displayBoolean(registration.serial_configured)),
 			row(_('Registration ID configured'), displayBoolean(registration.registration_id_configured))
 		], key('frontend')),
@@ -705,7 +796,7 @@ function renderLine(item) {
 			row(_('EO gain'), displayPcsValue(line, 'pcs_eo_gain')),
 			row(_('EO peaking'), displayPcsValue(line, 'pcs_eo_peaking')),
 			row(_('EO FOM'), displayPcsValue(line, 'pcs_eo_fom'))
-		], key('pcs')),
+		], key('pcs'), true),
 		detailsTable(_('Data path packet counters'), [
 			row(_('TX packets submitted'), displayOptional(datapath, 'tx_packets_submitted')),
 			row(_('TX packets completed'), displayOptional(datapath, 'tx_packets_completed')),
@@ -714,7 +805,7 @@ function renderLine(item) {
 			row(_('RX packets delivered'), displayOptional(datapath, 'rx_packets_delivered')),
 			row(_('RX descriptor drops'), displayOptional(datapath, 'rx_descriptors_dropped')),
 			row(_('RX CRC errors'), displayOptional(datapath, 'rx_crc_errors'))
-		], key('datapath'))
+		], key('datapath'), true)
 	];
 
 	if (isEponMode(mode.shown)) {
@@ -750,7 +841,7 @@ function renderLine(item) {
 			row(_('MPCP frames received'), displayOptional(registration, 'epon_rx_mpcp')),
 			row(_('MPCP frames transmitted'), displayOptional(registration, 'epon_tx_mpcp')),
 			row(_('OAM frames received'), displayOptional(registration, 'epon_rx_oam'))
-		], key('epon-registration')));
+		], key('epon-registration'), true));
 	} else {
 		nodes.push(detailsTable(_('ITU-T PON registration and encryption diagnostics'), [
 			row(_('PLOAMd accepted'), displayOptional(registration, 'itu_ploamd_accepted')),
@@ -766,7 +857,7 @@ function renderLine(item) {
 				displayCryptoValue(registration, 'crypto_key_exchange_errors')),
 			row(_('Current key index'),
 				displayCryptoValue(registration, 'crypto_current_key_index', 'hex'))
-		], key('itu-crypto')));
+		], key('itu-crypto'), true));
 	}
 
 	return { mode: mode.shown, nodes: nodes };
@@ -793,6 +884,8 @@ function renderOmci(item) {
 		E('div', { 'class': 'pon-summary' }, summary),
 		statusTable(title, [
 			row(_('OMCI channel online'), displayBoolean(values.channel_available)),
+			row(_('Interface'), displayOptionalScalar(values.interface)),
+			row(_('Protocol version'), displayOptionalScalar(values.protocol_version)),
 			row(_('LOID configured locally'), displayBoolean(values.loid_configured)),
 			row(_('LOID authentication'), displayAuthentication(values.authentication_meaning)),
 			row(_('LOID authentication status'), displayOptionalCode(values.authentication_status)),
@@ -812,6 +905,7 @@ function renderOmci(item) {
 			row(_('Multicast downstream VLAN IDs'), displayMulticastVlanIds(values)),
 			row(_('IGMP upstream tag action'), displayIgmpTagControl(values)),
 			row(_('IGMP upstream VLAN IDs'), displayIgmpUpstreamVlanIds(values)),
+			row(_('Enhanced security'), displayBoolean(values.enhanced_security)),
 			row(_('OLT broadcast keys'), displayBroadcastKeys(values)),
 			row(_('Last OMCI transaction'), displayOmciTransaction(values.last_transaction)),
 			row(_('Backend error'), displayOptionalScalar(values.backend_error)),
@@ -826,7 +920,7 @@ function renderOmci(item) {
 			row(_('GEM interworking termination points'), values.gem_iwtp_count),
 			row(_('VLAN tagging rules'), values.vlan_rule_count),
 			row(_('Data path candidates'), values.data_path_candidate_count)
-		], key('omci-mib'))
+		], key('omci-mib'), true)
 	];
 }
 
@@ -855,6 +949,8 @@ function renderOam(item) {
 
 	rows = [
 		row(_('LLID OAM channel online'), displayBoolean(values.channel_available)),
+		row(_('Interface'), displayOptionalScalar(values.interface)),
+		row(_('Protocol version'), displayOptionalScalar(values.protocol_version)),
 		row(_('PON identity refresh'), displayBoolean(values.identity_refresh_ok)),
 		row(_('IEEE OAM discovery completed'),
 			displayBoolean(values.ieee_discovery_completed)),
@@ -898,7 +994,7 @@ function renderOam(item) {
 			row(_('CTC SET requests'), values.ctc_set_requests),
 			row(_('CTC unsupported requests'), values.ctc_unsupported_requests)
 		);
-	details = [ detailsTable(_('OAM frame counters'), frames, key('oam-frames')) ];
+	details = [ detailsTable(_('OAM frame counters'), frames, key('oam-frames'), true) ];
 
 	if (values.operator === 'ctc') {
 		identity = values.onu_identity || {};
@@ -957,9 +1053,13 @@ return view.extend({
 
 	render: function(data) {
 		var container = E('div', { 'id': 'pon-status' }, renderStatus(data));
+
+		applyPrefs(container);
 		var root = E('div', { 'class': 'cbi-map' }, [
 			styleNode(),
-			E('h2', {}, _('PON status')), container
+			E('h2', {}, _('PON status')),
+			displayOptionsToolbar(container),
+			container
 		]);
 
 		poll.add(function() {

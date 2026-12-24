@@ -1103,3 +1103,27 @@ msgstr "光模块"
 
 msgid "ALCL HGU port layout"
 msgstr "ALCL HGU 端口布局"
+
+msgid "Display options"
+msgstr "显示选项"
+
+msgid "Compact mode"
+msgstr "精简模式"
+
+msgid "Hide unavailable fields"
+msgstr "隐藏未支持/不可用字段"
+
+msgid "Expand all"
+msgstr "全部展开"
+
+msgid "Collapse all"
+msgstr "全部折叠"
+
+msgid "Interface"
+msgstr "接口"
+
+msgid "Protocol version"
+msgstr "协议版本"
+
+msgid "Enhanced security"
+msgstr "增强安全"
