@@ -17,7 +17,9 @@ _warn() {
 }
 
 validate_section_natmap() {
-	uci_load_validate "$CONFIG" natmap "$1" "$2" \
+	local section_type="${NATMAP_SECTION_TYPE:-natmap-nn}"
+
+	uci_load_validate "$CONFIG" "$section_type" "$1" "$2" \
 		'enable:bool:0' \
 		'description:string' \
 		'family:string' \
@@ -165,6 +167,8 @@ service_triggers() {
 	procd_add_reload_trigger "$CONFIG"
 
 	config_load "$CONFIG"
+	# LuCI writes "config natmap-nn" sections; also accept legacy "config natmap".
+	config_foreach load_interfaces natmap-nn
 	config_foreach load_interfaces natmap
 
 	local n
@@ -182,7 +186,8 @@ start_service() {
 	clear_status_files
 
 	config_load "$CONFIG"
-	config_foreach validate_section_natmap natmap natmap_instance
+	NATMAP_SECTION_TYPE=natmap-nn config_foreach validate_section_natmap natmap-nn natmap_instance
+	NATMAP_SECTION_TYPE=natmap config_foreach validate_section_natmap natmap natmap_instance
 }
 
 reload_service() {
