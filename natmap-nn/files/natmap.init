@@ -60,6 +60,14 @@ natmap_instance() {
 	# so a disabled section must not hide the enabled sections after it.
 	[ "$enable" = 0 ] && return 0
 
+	case "$fwmark" in
+		''|0x*|0X*|[0-9]*) ;;
+		*)
+			_warn "section $section: invalid fwmark '$fwmark', ignoring"
+			fwmark=''
+			;;
+	esac
+
 	case "$family" in
 		''|ipv4|ipv6) ;;
 		*)
@@ -119,15 +127,20 @@ natmap_instance() {
 	procd_append_param command "$PROG"
 
 	[ -n "$interval" ] && procd_append_param command -k "$interval"
-	[ -n "$stun_cycle" ] && procd_append_param command -c "$stun_cycle"
 	[ -n "$stun_server" ] && procd_append_param command -s "$stun_server"
-	[ -n "$http_server" ] && procd_append_param command -h "$http_server"
 	[ -n "$fwmark" ] && procd_append_param command -f "$fwmark"
 	procd_append_param command -b "$bind_port"
 
 	[ "$family" = ipv4 ] && procd_append_param command -4
 	[ "$family" = ipv6 ] && procd_append_param command -6
-	[ "$udp_mode" = 1 ] && procd_append_param command -u
+
+	# -c is UDP-only, -h is TCP-only in upstream natmap.
+	if [ "$udp_mode" = 1 ]; then
+		procd_append_param command -u
+		[ -n "$stun_cycle" ] && procd_append_param command -c "$stun_cycle"
+	else
+		[ -n "$http_server" ] && procd_append_param command -h "$http_server"
+	fi
 
 	if [ -n "$interface" ]; then
 		local ifname

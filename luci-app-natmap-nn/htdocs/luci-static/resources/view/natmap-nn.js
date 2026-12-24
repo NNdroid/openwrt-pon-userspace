@@ -135,7 +135,7 @@ function _renderRuntime(data) {
 			]),
 			_cell(inst.pid || ''),
 			_cell(data.durations[n] || ''),
-			_cell(st.protocol || ''),
+			_cell(st.protocol ? st.protocol.toUpperCase() : ''),
 			_cell(st.ip || ''),
 			_cell(st.port || ''),
 			_cell(st.ip4p || ''),
@@ -267,6 +267,7 @@ return view.extend({
 		o.rmempty = false;
 		o.modalonly = true;
 		o.default = 'example.com';
+		o.depends('udp_mode', '0');
 
 		o = s.option(form.Value, 'fwmark', _('Fwmark'),
 			_('Mark STUN/HTTP outbound traffic, for example 0x1 or 1.'));
@@ -326,14 +327,17 @@ return view.extend({
 		o.modalonly = true;
 
 		o = s.option(form.DummyValue, '_ip4p', _('IP4P'));
+		o.editable = true;
 		o.modalonly = false;
 		o.textvalue = function (section_id) { return _statusValue(data, section_id, 'ip4p'); };
 
 		o = s.option(form.DummyValue, '_private_addr', _('Private Address'));
+		o.editable = true;
 		o.modalonly = false;
 		o.textvalue = function (section_id) { return _statusValue(data, section_id, 'private_addr'); };
 
 		o = s.option(form.DummyValue, '_private_port', _('Actual Bind Port'));
+		o.editable = true;
 		o.modalonly = false;
 		o.textvalue = function (section_id) { return _statusValue(data, section_id, 'private_port'); };
 

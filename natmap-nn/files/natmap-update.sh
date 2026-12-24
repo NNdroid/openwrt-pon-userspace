@@ -25,7 +25,12 @@ json_add_string private_addr "$6"
 tmp_file="$STATUS_FILE.tmp"
 json_dump > "$tmp_file" && mv -f "$tmp_file" "$STATUS_FILE"
 
-[ -n "$NOTIFY_SCRIPT" ] && {
-	export -n NOTIFY_SCRIPT
-	exec "$NOTIFY_SCRIPT" "$@"
-}
+if [ -n "$NOTIFY_SCRIPT" ]; then
+	unset NOTIFY_SCRIPT
+
+	if [ -x "$NOTIFY_SCRIPT" ]; then
+		exec "$NOTIFY_SCRIPT" "$@"
+	fi
+
+	logger -p daemon.warning -t natmap-nn "notify script '$NOTIFY_SCRIPT' is not executable"
+fi
