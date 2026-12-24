@@ -4,22 +4,21 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=airoha-vlanscan
 PKG_VERSION:=0.2.0
-PKG_RELEASE:=3
+PKG_RELEASE:=4
 PKG_URL:=https://github.com/pbs05/openwrt-pon-userspace/tree/main/airoha-vlanscan
 
 PKG_LICENSE:=GPL-2.0-only
-PKG_BUILD_DEPENDS:=rust/host
 PKG_BUILD_PARALLEL:=1
 
 include $(INCLUDE_DIR)/package.mk
-include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk
+include $(INCLUDE_DIR)/rust-package.mk
 
 define Package/airoha-vlanscan
   SECTION:=net
   CATEGORY:=Network
   SUBMENU:=PON
   TITLE:=Airoha PON VLAN id scanner
-  DEPENDS:=$(RUST_ARCH_DEPENDS)
+  DEPENDS:=$(RUST_PKG_DEPENDS)
 endef
 
 define Package/airoha-vlanscan/description
