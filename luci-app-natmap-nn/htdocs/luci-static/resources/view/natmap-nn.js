@@ -211,7 +211,7 @@ function _renderRuntime(data) {
 
 function _statusValue(data, section_id, key) {
 	const st = data.status[section_id] || {};
-	return st[key] || '';
+	return st[key] || '-';
 }
 
 function _stateValue(data, section_id) {
@@ -374,21 +374,6 @@ return view.extend({
 		o = s.option(form.Flag, 'log_stderr', _('Log stderr'));
 		o.default = '1';
 		o.modalonly = true;
-
-		o = s.option(form.DummyValue, '_ip4p', _('IP4P'));
-		o.editable = true;
-		o.modalonly = false;
-		o.textvalue = function (section_id) { return _statusValue(data, section_id, 'ip4p'); };
-
-		o = s.option(form.DummyValue, '_private_addr', _('Private Address'));
-		o.editable = true;
-		o.modalonly = false;
-		o.textvalue = function (section_id) { return _statusValue(data, section_id, 'private_addr'); };
-
-		o = s.option(form.DummyValue, '_private_port', _('Actual Bind Port'));
-		o.editable = true;
-		o.modalonly = false;
-		o.textvalue = function (section_id) { return _statusValue(data, section_id, 'private_port'); };
 
 		return m.render().then(function (mapNode) {
 			return E('div', { 'class': 'nm-ui' }, [
