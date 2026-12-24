@@ -15,7 +15,7 @@ const callServiceList = rpc.declare({
 	object: 'service',
 	method: 'list',
 	params: [ 'name' ],
-	expect: { 'natmap-nn': {} }
+	expect: {}
 });
 
 function _parseJson(s) {
