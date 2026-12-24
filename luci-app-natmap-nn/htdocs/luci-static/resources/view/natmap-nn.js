@@ -27,6 +27,13 @@ var NM_STYLE = [
 	'.nm-ui .nm-badge-bad { color: var(--error-color-high, #c62828); background: rgba(198,40,40,.12); border-color: rgba(198,40,40,.35); }',
 	'.nm-ui .nm-mono { font-family: var(--font-family-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: .9em; }',
 	'.nm-ui .nm-actions { margin-top: .2rem; }',
+	'.nm-ui .nm-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: .65rem; padding: 0 .6rem .65rem; }',
+	'.nm-ui .nm-item { border: 1px solid var(--border-color-medium, rgba(127,127,127,.26)); border-radius: 8px; background: var(--background-color-high, rgba(127,127,127,.05)); padding: .6rem .75rem; min-width: 0; }',
+	'.nm-ui .nm-item-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .45rem; font-weight: 600; word-break: break-word; }',
+	'.nm-ui .nm-kv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .35rem .7rem; }',
+	'.nm-ui .nm-kv { min-width: 0; }',
+	'.nm-ui .nm-kv-label { display: block; font-size: .75rem; line-height: 1.2; opacity: .75; margin-bottom: .1rem; }',
+	'.nm-ui .nm-kv-value { display: block; font-size: .9rem; word-break: break-word; }',
 	'@media (max-width: 640px) {',
 	'  .nm-ui { gap: .7rem; }',
 	'  .nm-ui .nm-card > h3 { margin: .65rem .7rem .2rem; }',
@@ -42,6 +49,8 @@ var NM_STYLE = [
 	'  .nm-ui .cbi-section { overflow-x: auto; -webkit-overflow-scrolling: touch; }',
 	'  .nm-ui table.cbi-section-table { min-width: 760px; }',
 	'  .nm-ui .nm-actions .btn { width: 100%; }',
+	'  .nm-ui .nm-items { grid-template-columns: 1fr; padding: 0 .55rem .55rem; }',
+	'  .nm-ui .nm-kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }',
 	'}'
 ].join('\n');
 
@@ -143,62 +152,46 @@ function load() {
 	});
 }
 
-function _cell(value) {
-	return E('td', { 'class': 'td' }, [ value == null ? '' : String(value) ]);
-}
-
 function _badge(text, ok) {
 	return E('span', {
 		'class': 'nm-badge ' + (ok ? 'nm-badge-ok' : 'nm-badge-bad')
 	}, [ (ok ? '\u2713 ' : '\u2717 ') + text ]);
 }
 
-function _table(headers, rows) {
-	rows.forEach(function (row) {
-		if (!row || !row.children)
-			return;
-		for (let i = 0; i < row.children.length && i < headers.length; i++)
-			row.children[i].setAttribute('data-label', headers[i]);
-	});
-
-	const head = E('tr', { 'class': 'tr table-titles' },
-		headers.map(function (h) { return E('th', { 'class': 'th' }, [ h ]); }));
-
-	return E('div', { 'class': 'nm-table-wrap' }, [
-		E('table', { 'class': 'table nm-table' }, [
-			E('thead', {}, [ head ]),
-			E('tbody', {}, rows)
+function _kv(label, value) {
+	return E('div', { 'class': 'nm-kv' }, [
+		E('span', { 'class': 'nm-kv-label' }, label),
+		E('span', { 'class': 'nm-kv-value' }, [
+			String(value == null || value === '' ? '-' : value)
 		])
 	]);
 }
 
 function _renderRuntime(data) {
-	const rows = data.names.map(function (n) {
-		const inst = data.instances[n] || {};
-		const st = data.status[n] || {};
+	var items = data.names.map(function (n) {
+		var inst = data.instances[n] || {};
+		var st = data.status[n] || {};
 
-		return E('tr', { 'class': 'tr' }, [
-			_cell(n),
-			E('td', { 'class': 'td' }, [
+		return E('div', { 'class': 'nm-item' }, [
+			E('div', { 'class': 'nm-item-head' }, [
+				E('span', {}, n),
 				_badge(inst.running ? _('Running') : _('Stopped'), !!inst.running)
 			]),
-			_cell(inst.pid || ''),
-			_cell(data.durations[n] || ''),
-			_cell(st.protocol ? st.protocol.toUpperCase() : ''),
-			_cell(st.ip || ''),
-			_cell(st.port || ''),
-			_cell(st.ip4p || ''),
-			_cell(st.private_addr || ''),
-			_cell(st.private_port || '')
+			E('div', { 'class': 'nm-kv-grid' }, [
+				_kv(_('Protocol'), st.protocol ? st.protocol.toUpperCase() : '-'),
+				_kv(_('PID'), inst.pid || '-'),
+				_kv(_('Uptime'), data.durations[n] || '-'),
+				_kv(_('External IP'), st.ip || '-'),
+				_kv(_('External Port'), st.port || '-'),
+				_kv(_('IP4P'), st.ip4p || '-'),
+				_kv(_('Private Address'), st.private_addr || '-'),
+				_kv(_('Bind Port'), st.private_port || '-')
+			])
 		]);
 	});
 
-	const body = rows.length > 0
-		? _table([
-			_('Instance'), _('State'), _('PID'), _('Uptime'), _('Protocol'),
-			_('External IP'), _('External Port'), _('IP4P'),
-			_('Private Address'), _('Bind Port')
-		], rows)
+	var body = items.length > 0
+		? E('div', { 'class': 'nm-items' }, items)
 		: E('div', { 'class': 'cbi-section-descr' }, _('No running NATMap instances.'));
 
 	return E('div', { 'class': 'nm-card' }, [

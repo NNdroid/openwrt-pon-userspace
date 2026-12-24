@@ -69,6 +69,10 @@ var ST_STYLE = [
 	'.st-ui .st-block { margin-top: .5rem; padding-top: .45rem; border-top: 1px dashed var(--border-color-low, rgba(127,127,127,.2)); }',
 	'.st-ui .st-block-label { font-size: .75rem; opacity: .75; margin-bottom: .2rem; }',
 	'.st-ui .st-code-block { display: block; margin: 0; padding: .35rem .45rem; border-radius: 6px; background: rgba(127,127,127,.10); font-family: var(--font-family-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: .82em; line-height: 1.4; white-space: pre-wrap; word-break: break-all; max-height: 9rem; overflow: auto; }',
+	'.st-ui .st-log-list { display: flex; flex-direction: column; gap: .45rem; padding: 0 .6rem .6rem; }',
+	'.st-ui .st-log-item { border: 1px solid var(--border-color-medium, rgba(127,127,127,.24)); border-radius: 8px; background: var(--background-color-high, rgba(127,127,127,.04)); padding: .45rem .65rem; min-width: 0; }',
+	'.st-ui .st-log-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .35rem .75rem; font-size: .75rem; opacity: .8; margin-bottom: .2rem; }',
+	'.st-ui .st-log-msg { display: block; margin: 0; padding: 0; background: none; font-family: var(--font-family-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: .82em; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }',
 	'@media (max-width: 640px) {',
 	'  .st-ui { gap: .7rem; }',
 	'  .st-ui .st-card > h3 { margin: .65rem .7rem .2rem; }',
@@ -408,10 +412,6 @@ function load() {
 	});
 }
 
-function _cell(value) {
-	return E('td', { 'class': 'td' }, [ value == null ? '' : String(value) ]);
-}
-
 function _badge(text, ok) {
 	/* The leading symbol keeps the state distinguishable without colour. */
 	return E('span', {
@@ -479,25 +479,6 @@ function _tunnelState(t, data) {
 		return { text: _('Listening'), ok: true };
 
 	return { text: _('Not listening'), ok: false };
-}
-
-function _table(headers, rows, options) {
-	rows.forEach(function (row) {
-		if (!row || !row.children)
-			return;
-		for (let i = 0; i < row.children.length && i < headers.length; i++)
-			row.children[i].setAttribute('data-label', headers[i]);
-	});
-
-	const head = E('tr', { 'class': 'tr table-titles' },
-		headers.map(function (h) { return E('th', { 'class': 'th' }, [ h ]); }));
-
-	return E('div', { 'class': 'st-table-wrap' }, [
-		E('table', { 'class': 'table st-table' + (options && options.wide ? ' st-wide' : '') }, [
-			E('thead', {}, [ head ]),
-			E('tbody', {}, rows)
-		])
-	]);
 }
 
 function _summaryItem(label, value) {
@@ -575,22 +556,24 @@ function renderSummary(data) {
 
 /* Forwarding status table, reused by the status page and the tunnels page. */
 function renderForwardingTable(data) {
-	const rows = data.tunnels.map(function (t) {
+	const items = data.tunnels.map(function (t) {
 		const state = _tunnelState(t, data);
 
-		return E('tr', { 'class': 'tr' }, [
-			_cell(t.name),
-			_cell(t.type.replace('tunnel', '')),
-			_cell(t.server),
-			E('td', { 'class': 'td' }, [ E('code', {}, _forwardSpec(t)) ]),
-			E('td', { 'class': 'td' }, [ _badge(state.text, state.ok) ])
+		return E('div', { 'class': 'st-item' }, [
+			E('div', { 'class': 'st-item-head' }, [
+				E('span', {}, t.name),
+				_badge(state.text, state.ok)
+			]),
+			E('div', { 'class': 'st-kv-grid' }, [
+				_kv(_('Type'), t.type.replace('tunnel', '')),
+				_kv(_('Server'), t.server)
+			]),
+			_codeBlock(_('Forward'), _forwardSpec(t))
 		]);
 	});
 
-	const body = rows.length > 0
-		? _table([
-			_('Name'), _('Type'), _('Server'), _('Forward'), _('State')
-		], rows, { wide: true })
+	const body = items.length > 0
+		? E('div', { 'class': 'st-items' }, items)
 		: E('div', { 'class': 'cbi-section-descr' }, _('No tunnels configured.'));
 
 	return E('div', { 'class': 'st-ui' }, [
@@ -674,18 +657,18 @@ function renderFull(data) {
 	nodes.push(renderForwardingTable(data));
 
 	/* recent log */
-	const lrows = data.logs.slice(-60).reverse().map(function (e) {
-		return E('tr', { 'class': 'tr' }, [
-			_cell(_formatTime(e.time)),
-			_cell(_priorityText(e.priority)),
-			E('td', { 'class': 'td' }, [
-				E('code', { 'style': 'word-break:break-all' }, e.msg)
-			])
+	const litems = data.logs.slice(-60).reverse().map(function (e) {
+		return E('div', { 'class': 'st-log-item' }, [
+			E('div', { 'class': 'st-log-head' }, [
+				E('span', {}, _formatTime(e.time)),
+				E('span', {}, _priorityText(e.priority))
+			]),
+			E('code', { 'class': 'st-log-msg' }, e.msg)
 		]);
 	});
 
-	const ltable = lrows.length > 0
-		? _table([ _('Time'), _('Priority'), _('Message') ], lrows)
+	const ltable = litems.length > 0
+		? E('div', { 'class': 'st-log-list' }, litems)
 		: E('div', { 'class': 'cbi-section-descr' }, _('No log entries found.'));
 
 	nodes.push(_section(_('Recent Log'),

@@ -9,7 +9,7 @@ LUCI_PKGARCH:=all
 
 PKG_NAME:=luci-app-natmap-nn
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=8
+PKG_RELEASE:=9
 PKG_LICENSE:=Apache-2.0
 
 include $(TOPDIR)/feeds/luci/luci.mk
