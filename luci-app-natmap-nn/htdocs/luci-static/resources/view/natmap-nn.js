@@ -11,6 +11,44 @@ const UCI_CONFIG = 'natmap-nn';
 const STATUS_PATH = '/var/run/natmap-nn/';
 const CLK_TCK = 100;
 
+var NM_STYLE = [
+	'.nm-ui { display: flex; flex-direction: column; gap: .85rem; }',
+	'.nm-ui .nm-card { border: 1px solid var(--border-color-medium, rgba(127,127,127,.28)); border-radius: 10px; background: var(--background-color-high, rgba(127,127,127,.04)); margin: 0; padding: .15rem .1rem .35rem; }',
+	'.nm-ui .nm-card > h3 { margin: .7rem .85rem .25rem; font-size: 1rem; font-weight: 600; }',
+	'.nm-ui .nm-card > .cbi-section-descr { margin: 0 .85rem .6rem; }',
+	'.nm-ui .nm-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }',
+	'.nm-ui table.nm-table { width: 100%; border-collapse: collapse; margin: 0; font-size: .92rem; }',
+	'.nm-ui table.nm-table th { text-align: left; padding: .5rem .85rem; font-size: .82rem; font-weight: 600; opacity: .78; border-bottom: 1px solid var(--border-color-low, rgba(127,127,127,.18)); white-space: nowrap; }',
+	'.nm-ui table.nm-table td { padding: .5rem .85rem; border-top: 1px solid var(--border-color-low, rgba(127,127,127,.14)); vertical-align: top; word-break: break-word; }',
+	'.nm-ui table.nm-table tbody tr:first-child td { border-top: none; }',
+	'.nm-ui table.nm-table tbody tr:nth-child(even) td { background: rgba(127,127,127,.045); }',
+	'.nm-ui .nm-badge { display: inline-block; padding: .05rem .5rem; border-radius: 999px; border: 1px solid transparent; font-size: .82em; font-weight: 600; line-height: 1.5; white-space: nowrap; }',
+	'.nm-ui .nm-badge-ok { color: var(--success-color-high, #2e7d32); background: rgba(46,125,50,.12); border-color: rgba(46,125,50,.35); }',
+	'.nm-ui .nm-badge-bad { color: var(--error-color-high, #c62828); background: rgba(198,40,40,.12); border-color: rgba(198,40,40,.35); }',
+	'.nm-ui .nm-mono { font-family: var(--font-family-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: .9em; }',
+	'.nm-ui .nm-actions { margin-top: .2rem; }',
+	'@media (max-width: 640px) {',
+	'  .nm-ui { gap: .7rem; }',
+	'  .nm-ui .nm-card > h3 { margin: .65rem .7rem .2rem; }',
+	'  .nm-ui .nm-card > .cbi-section-descr { margin: 0 .7rem .55rem; }',
+	'  .nm-ui table.nm-table, .nm-ui table.nm-table tbody { display: block; width: 100%; }',
+	'  .nm-ui table.nm-table thead { display: none; }',
+	'  .nm-ui table.nm-table tr { display: block; border: 1px solid var(--border-color-medium, rgba(127,127,127,.25)); border-radius: 8px; margin: 0 .6rem .6rem; background: var(--background-color-high, rgba(127,127,127,.04)); overflow: hidden; }',
+	'  .nm-ui table.nm-table tbody tr:nth-child(even) td { background: transparent; }',
+	'  .nm-ui table.nm-table td { display: flex; align-items: flex-start; justify-content: space-between; gap: .85rem; border: none; border-top: 1px solid var(--border-color-low, rgba(127,127,127,.14)); padding: .45rem .7rem; text-align: right; }',
+	'  .nm-ui table.nm-table tr td:first-child { border-top: none; }',
+	'  .nm-ui table.nm-table td::before { content: attr(data-label); flex: 0 0 38%; text-align: left; font-weight: 600; opacity: .75; word-break: break-word; }',
+	'  .nm-ui table.nm-table td > * { min-width: 0; }',
+	'  .nm-ui .cbi-section { overflow-x: auto; -webkit-overflow-scrolling: touch; }',
+	'  .nm-ui table.cbi-section-table { min-width: 760px; }',
+	'  .nm-ui .nm-actions .btn { width: 100%; }',
+	'}'
+].join('\n');
+
+function nmStyle() {
+	return E('style', {}, NM_STYLE);
+}
+
 const callServiceList = rpc.declare({
 	object: 'service',
 	method: 'list',
@@ -111,17 +149,27 @@ function _cell(value) {
 
 function _badge(text, ok) {
 	return E('span', {
-		'style': 'font-weight:bold;color:var(%s, %s)'.format(
-			ok ? '--success-color-high' : '--error-color-high',
-			ok ? '#2e7d32' : '#c62828')
+		'class': 'nm-badge ' + (ok ? 'nm-badge-ok' : 'nm-badge-bad')
 	}, [ (ok ? '\u2713 ' : '\u2717 ') + text ]);
 }
 
 function _table(headers, rows) {
+	rows.forEach(function (row) {
+		if (!row || !row.children)
+			return;
+		for (let i = 0; i < row.children.length && i < headers.length; i++)
+			row.children[i].setAttribute('data-label', headers[i]);
+	});
+
 	const head = E('tr', { 'class': 'tr table-titles' },
 		headers.map(function (h) { return E('th', { 'class': 'th' }, [ h ]); }));
 
-	return E('table', { 'class': 'table cbi-section-table' }, [ head ].concat(rows));
+	return E('div', { 'class': 'nm-table-wrap' }, [
+		E('table', { 'class': 'table nm-table' }, [
+			E('thead', {}, [ head ]),
+			E('tbody', {}, rows)
+		])
+	]);
 }
 
 function _renderRuntime(data) {
@@ -153,7 +201,7 @@ function _renderRuntime(data) {
 		], rows)
 		: E('div', { 'class': 'cbi-section-descr' }, _('No running NATMap instances.'));
 
-	return E('div', { 'class': 'cbi-section cbi-tblsection' }, [
+	return E('div', { 'class': 'nm-card' }, [
 		E('h3', {}, [ _('Runtime Status') ]),
 		E('div', { 'class': 'cbi-section-descr' },
 			_('Mapped addresses are published by natmap-nn into %s.').format('<code>' + STATUS_PATH + '</code>')),
@@ -343,10 +391,11 @@ return view.extend({
 		o.textvalue = function (section_id) { return _statusValue(data, section_id, 'private_port'); };
 
 		return m.render().then(function (mapNode) {
-			return E('div', {}, [
+			return E('div', { 'class': 'nm-ui' }, [
+				nmStyle(),
 				_renderRuntime(data),
 				mapNode,
-				E('div', { 'class': 'cbi-page-actions' }, [
+				E('div', { 'class': 'cbi-page-actions nm-actions' }, [
 					E('button', {
 						'class': 'btn cbi-button cbi-button-apply',
 						'click': function () { location.reload(); }

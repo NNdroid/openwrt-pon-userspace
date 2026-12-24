@@ -38,6 +38,52 @@ const SERVICE_NAME = 'sshtunnel-nn';
  * exposes USER_HZ, which is 100 on essentially every OpenWrt target. */
 const CLK_TCK = 100;
 
+var ST_STYLE = [
+	'.st-ui { display: flex; flex-direction: column; gap: .85rem; }',
+	'.st-ui .st-card { border: 1px solid var(--border-color-medium, rgba(127,127,127,.28)); border-radius: 10px; background: var(--background-color-high, rgba(127,127,127,.04)); margin: 0; padding: .15rem .1rem .35rem; }',
+	'.st-ui .st-card > h3 { margin: .7rem .85rem .25rem; font-size: 1rem; font-weight: 600; }',
+	'.st-ui .st-card > .cbi-section-descr { margin: 0 .85rem .6rem; }',
+	'.st-ui .st-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .55rem; }',
+	'.st-ui .st-summary-item { border: 1px solid var(--border-color-medium, rgba(127,127,127,.28)); border-radius: 8px; padding: .5rem .7rem; background: var(--background-color-high, rgba(127,127,127,.05)); min-width: 0; }',
+	'.st-ui .st-summary-label { display: block; font-size: .78rem; opacity: .75; margin-bottom: .2rem; }',
+	'.st-ui .st-summary-value { display: block; font-weight: 600; word-break: break-word; }',
+	'.st-ui .st-summary-link { grid-column: 1 / -1; display: flex; justify-content: flex-end; }',
+	'.st-ui .st-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }',
+	'.st-ui table.st-table { width: 100%; border-collapse: collapse; margin: 0; font-size: .92rem; }',
+	'.st-ui table.st-table th { text-align: left; padding: .5rem .85rem; font-size: .82rem; font-weight: 600; opacity: .78; border-bottom: 1px solid var(--border-color-low, rgba(127,127,127,.18)); white-space: nowrap; }',
+	'.st-ui table.st-table td { padding: .5rem .85rem; border-top: 1px solid var(--border-color-low, rgba(127,127,127,.14)); vertical-align: top; word-break: break-word; }',
+	'.st-ui table.st-table tbody tr:first-child td { border-top: none; }',
+	'.st-ui table.st-table tbody tr:nth-child(even) td { background: rgba(127,127,127,.045); }',
+	'.st-ui table.st-table.st-wide { min-width: 720px; }',
+	'.st-ui table.st-table code { font-size: .88em; word-break: break-all; }',
+	'.st-ui .st-badge { display: inline-block; padding: .05rem .5rem; border-radius: 999px; border: 1px solid transparent; font-size: .82em; font-weight: 600; line-height: 1.5; white-space: nowrap; }',
+	'.st-ui .st-badge-ok { color: var(--success-color-high, #2e7d32); background: rgba(46,125,50,.12); border-color: rgba(46,125,50,.35); }',
+	'.st-ui .st-badge-bad { color: var(--error-color-high, #c62828); background: rgba(198,40,40,.12); border-color: rgba(198,40,40,.35); }',
+	'@media (max-width: 640px) {',
+	'  .st-ui { gap: .7rem; }',
+	'  .st-ui .st-card > h3 { margin: .65rem .7rem .2rem; }',
+	'  .st-ui .st-card > .cbi-section-descr { margin: 0 .7rem .55rem; }',
+	'  .st-ui .st-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }',
+	'  .st-ui .st-summary-link { justify-content: stretch; }',
+	'  .st-ui .st-summary-link .btn { width: 100%; }',
+	'  .st-ui .st-table-wrap { overflow-x: visible; }',
+	'  .st-ui table.st-table.st-wide { min-width: 0; }',
+	'  .st-ui table.st-table, .st-ui table.st-table tbody { display: block; width: 100%; }',
+	'  .st-ui table.st-table thead { display: none; }',
+	'  .st-ui table.st-table tr { display: block; border: 1px solid var(--border-color-medium, rgba(127,127,127,.25)); border-radius: 8px; margin: 0 .6rem .6rem; background: var(--background-color-high, rgba(127,127,127,.04)); overflow: hidden; }',
+	'  .st-ui table.st-table tbody tr:nth-child(even) td { background: transparent; }',
+	'  .st-ui table.st-table td { display: flex; align-items: flex-start; justify-content: space-between; gap: .85rem; border: none; border-top: 1px solid var(--border-color-low, rgba(127,127,127,.14)); padding: .45rem .7rem; text-align: right; }',
+	'  .st-ui table.st-table tr td:first-child { border-top: none; }',
+	'  .st-ui table.st-table td::before { content: attr(data-label); flex: 0 0 38%; text-align: left; font-weight: 600; opacity: .75; word-break: break-word; }',
+	'  .st-ui table.st-table td > * { min-width: 0; }',
+	'  .st-ui .st-actions .btn { width: 100%; }',
+	'}'
+].join('\n');
+
+function _style() {
+	return E('style', {}, ST_STYLE);
+}
+
 function _parseListeningPorts(lines4, lines6) {
 	const ports = new Set();
 
@@ -355,13 +401,9 @@ function _cell(value) {
 }
 
 function _badge(text, ok) {
-	/* Use theme variables when available (bootstrap), fall back to readable
-	 * defaults for themes that do not define them (e.g. argon). The leading
-	 * symbol keeps the state distinguishable even without colour support. */
+	/* The leading symbol keeps the state distinguishable without colour. */
 	return E('span', {
-		'style': 'font-weight:bold;color:var(%s, %s)'.format(
-			ok ? '--success-color-high' : '--error-color-high',
-			ok ? '#2e7d32' : '#c62828')
+		'class': 'st-badge ' + (ok ? 'st-badge-ok' : 'st-badge-bad')
 	}, [ (ok ? '\u2713 ' : '\u2717 ') + text ]);
 }
 
@@ -384,7 +426,7 @@ function _section(title, descr, body) {
 		nodes.push(E('div', { 'class': 'cbi-section-descr' },
 			Array.isArray(descr) ? _flatten(descr) : descr));
 	nodes.push(body);
-	return E('div', { 'class': 'cbi-section cbi-tblsection' }, nodes);
+	return E('div', { 'class': 'st-card' }, nodes);
 }
 
 function _forwardSpec(t) {
@@ -427,20 +469,45 @@ function _tunnelState(t, data) {
 	return { text: _('Not listening'), ok: false };
 }
 
-function _table(headers, rows) {
+function _table(headers, rows, options) {
+	rows.forEach(function (row) {
+		if (!row || !row.children)
+			return;
+		for (let i = 0; i < row.children.length && i < headers.length; i++)
+			row.children[i].setAttribute('data-label', headers[i]);
+	});
+
 	const head = E('tr', { 'class': 'tr table-titles' },
 		headers.map(function (h) { return E('th', { 'class': 'th' }, [ h ]); }));
 
-	return E('table', { 'class': 'table cbi-section-table' },
-		[ head ].concat(rows));
+	return E('div', { 'class': 'st-table-wrap' }, [
+		E('table', { 'class': 'table st-table' + (options && options.wide ? ' st-wide' : '') }, [
+			E('thead', {}, [ head ]),
+			E('tbody', {}, rows)
+		])
+	]);
+}
+
+function _summaryItem(label, value) {
+	return E('div', { 'class': 'st-summary-item' }, [
+		E('span', { 'class': 'st-summary-label' }, label),
+		E('span', { 'class': 'st-summary-value' }, [
+			value && value.nodeType ? value : String(value)
+		])
+	]);
 }
 
 /* Lightweight one-line summary shared by the Servers and SSH Tunnels pages. */
 function renderSummary(data) {
 	if (!data.available)
-		return E('div', { 'class': 'cbi-section-descr' }, [
-			_('Runtime status unavailable.') + ' ',
-			E('a', { 'href': L.url('admin/services/sshtunnel-nn/ssh_status') }, _('Open status page'))
+		return E('div', { 'class': 'st-ui' }, [
+			_style(),
+			E('div', { 'class': 'st-card' }, [
+				E('div', { 'class': 'cbi-section-descr' }, [
+					_('Runtime status unavailable.') + ' ',
+					E('a', { 'href': L.url('admin/services/sshtunnel-nn/ssh_status') }, _('Open status page'))
+				])
+			])
 		]);
 
 	const running = data.names.filter(function (n) {
@@ -456,20 +523,20 @@ function renderSummary(data) {
 		? 'Dropbear dbclient'
 		: (data.client === 'openssh') ? 'OpenSSH' : _('Unknown');
 
-	return E('div', { 'class': 'cbi-section' }, [
-		E('div', { 'class': 'cbi-section-descr' }, [
-			E('strong', {}, [ _('Service') + ': ' ]),
-			_badge(statusText, running > 0),
-			' \u00b7 ',
-			E('strong', {}, [ _('Servers') + ': ' ]), String(enabledServers),
-			' \u00b7 ',
-			E('strong', {}, [ _('Client') + ': ' ]), clientText,
-			' \u00b7 ',
-			E('strong', {}, [ _('Listening ports') + ': ' ]), String(data.tunnelListening.size),
-			' \u00b7 ',
-			E('strong', {}, [ _('Log entries') + ': ' ]), String(data.logs.length),
-			' \u00b7 ',
-			E('a', { 'href': L.url('admin/services/sshtunnel-nn/ssh_status') }, _('Open status page'))
+	return E('div', { 'class': 'st-ui' }, [
+		_style(),
+		E('div', { 'class': 'st-summary' }, [
+			_summaryItem(_('Service'), _badge(statusText, running > 0)),
+			_summaryItem(_('Servers'), String(enabledServers)),
+			_summaryItem(_('Client'), clientText),
+			_summaryItem(_('Listening ports'), String(data.tunnelListening.size)),
+			_summaryItem(_('Log entries'), String(data.logs.length)),
+			E('div', { 'class': 'st-summary-link' }, [
+				E('a', {
+					'class': 'btn cbi-button cbi-button-neutral',
+					'href': L.url('admin/services/sshtunnel-nn/ssh_status')
+				}, _('Open status page'))
+			])
 		])
 	]);
 }
@@ -491,12 +558,15 @@ function renderForwardingTable(data) {
 	const body = rows.length > 0
 		? _table([
 			_('Name'), _('Type'), _('Server'), _('Forward'), _('State')
-		], rows)
+		], rows, { wide: true })
 		: E('div', { 'class': 'cbi-section-descr' }, _('No tunnels configured.'));
 
-	return _section(_('Forwarding Status'),
-		_('Local and dynamic forwards are checked against the listening TCP ports on this device. Remote forwards are bound on the peer and cannot be probed locally.'),
-		body);
+	return E('div', { 'class': 'st-ui' }, [
+		_style(),
+		_section(_('Forwarding Status'),
+			_('Local and dynamic forwards are checked against the listening TCP ports on this device. Remote forwards are bound on the peer and cannot be probed locally.'),
+			body)
+	]);
 }
 
 /* Full diagnostics page body. */
@@ -504,7 +574,7 @@ function renderFull(data) {
 	const nodes = [];
 
 	if (!data.available) {
-		nodes.push(E('div', { 'class': 'cbi-section cbi-tblsection' }, [
+		nodes.push(E('div', { 'class': 'st-card' }, [
 			E('h3', {}, [ _('Service Status') ]),
 			E('div', { 'class': 'cbi-section-descr' },
 				_('Runtime status unavailable. The service may be stopped or the ACL permissions may be missing.'))
@@ -534,7 +604,7 @@ function renderFull(data) {
 	const itable = irows.length > 0
 		? _table([
 			_('Server'), _('State'), _('PID'), _('Uptime'), _('Client'), _('Command Line')
-		], irows)
+		], irows, { wide: true })
 		: E('div', { 'class': 'cbi-section-descr' }, _('No running instances.'));
 
 	nodes.push(_section(_('Service Status'), [
@@ -565,7 +635,7 @@ function renderFull(data) {
 		? _table([
 			_('Server'), _('Enabled'), _('Hostname'), _('User'), _('Port'),
 			_('Identity Key'), _('Retry delay'), _('Client'), _('Proxy tunnel command')
-		], srows)
+		], srows, { wide: true })
 		: E('div', { 'class': 'cbi-section-descr' }, _('No servers configured.'));
 
 	nodes.push(_section(_('Server Configuration'),
@@ -592,14 +662,14 @@ function renderFull(data) {
 	nodes.push(_section(_('Recent Log'),
 		_('Most recent sshtunnel syslog entries (newest first).'), ltable));
 
-	nodes.push(E('div', { 'class': 'cbi-page-actions' }, [
+	nodes.push(E('div', { 'class': 'cbi-page-actions st-actions' }, [
 		E('button', {
 			'class': 'btn cbi-button cbi-button-apply',
 			'click': function () { location.reload(); }
 		}, [ _('Refresh') ])
 	]));
 
-	return E('div', {}, nodes);
+	return E('div', { 'class': 'st-ui' }, [ _style() ].concat(nodes));
 }
 
 /* LuCI's require() expects every module factory to yield a baseclass
