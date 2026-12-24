@@ -1,0 +1,3 @@
+# Keep vendored crate bytes verbatim: cargo verifies .cargo-checksum.json
+# against exact file contents, so line-ending normalization breaks offline builds.
+* -text
