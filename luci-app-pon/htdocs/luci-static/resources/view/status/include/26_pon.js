@@ -27,6 +27,10 @@ function lineModeLabel(item) {
 	return modeLabel(active || configured);
 }
 
+function isEponMode(mode) {
+	return (mode || '').indexOf('epon-') === 0;
+}
+
 function displayLifecycle(value) {
 	switch (value) {
 	case 'stopped': return _('Stopped');
@@ -40,7 +44,23 @@ function displayLifecycle(value) {
 	}
 }
 
+function displayMpcpState(value) {
+	if (value === 'not-applicable')
+		return _('Not applicable');
+	switch (value) {
+	case 'wait': return _('Waiting for discovery');
+	case 'registering': return _('Waiting for Discovery Gate');
+	case 'register-request': return _('Register Request sent');
+	case 'register-pending': return _('Register received; ACK pending');
+	case 'registered': return _('Registered');
+	case 'denied': return _('Registration denied');
+	default: return value || _('Unknown');
+	}
+}
+
 function displayOnuState(value) {
+	if (value === 'not-applicable')
+		return _('Not applicable');
 	switch (value) {
 	case 'O1': return _('O1 — Initial');
 	case 'O2_3': return _('O2-3 — Serial number');
@@ -108,6 +128,8 @@ return baseclass.extend({
 
 		usable.forEach(function(item) {
 			var frontend = item.frontend;
+			var mode = (item.line.active_mode && item.line.active_mode !== 'none') ?
+				item.line.active_mode : (item.line.configured_mode || '');
 
 			function addRow(text, value) {
 				table.appendChild(E('tr', { 'class': 'tr' }, [
@@ -120,7 +142,10 @@ return baseclass.extend({
 
 			addRow(_('Line mode'), lineModeLabel(item));
 			addRow(_('Line state'), displayLifecycle(item.line.lifecycle));
-			addRow(_('ONU state'), displayOnuState(item.registration.onu_state));
+			if (isEponMode(mode))
+				addRow(_('MPCP state'), displayMpcpState(item.registration.mpcp_state));
+			else
+				addRow(_('ONU state'), displayOnuState(item.registration.onu_state));
 			addRow(_('Receive optical power'), displayMetric(frontend, 'rx_power_dbm', 'dBm'));
 			addRow(_('Transmit optical power'), displayMetric(frontend, 'tx_power_dbm', 'dBm'));
 			addRow(_('Optical frontend temperature'), displayMetric(frontend, 'temperature_celsius', '°C'));
