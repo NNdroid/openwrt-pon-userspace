@@ -7,6 +7,65 @@
 'require uci';
 'require view';
 
+var PON_STYLE = [
+	'#pon-status { display: flex; flex-direction: column; gap: .9rem; }',
+	'#pon-status .pon-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; margin-bottom: .6rem; }',
+	'#pon-status .pon-metric { border: 1px solid var(--border-color-medium, rgba(127,127,127,.28)); border-radius: 8px; padding: .55rem .75rem; background: var(--background-color-high, rgba(127,127,127,.05)); min-width: 0; }',
+	'#pon-status .pon-metric-label { font-size: .78rem; line-height: 1.25; opacity: .75; margin-bottom: .2rem; word-break: break-word; }',
+	'#pon-status .pon-metric-value { font-size: 1rem; font-weight: 600; line-height: 1.3; word-break: break-word; }',
+	'#pon-status .pon-card { border: 1px solid var(--border-color-medium, rgba(127,127,127,.28)); border-radius: 8px; background: var(--background-color-high, rgba(127,127,127,.04)); margin: 0; overflow: hidden; }',
+	'#pon-status .pon-card-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .6rem .85rem; border-bottom: 1px solid var(--border-color-low, rgba(127,127,127,.18)); }',
+	'#pon-status .pon-card-title { margin: 0; font-size: .98rem; font-weight: 600; line-height: 1.35; word-break: break-word; }',
+	'#pon-status details.pon-card > summary { display: flex; align-items: center; gap: .45rem; padding: .6rem .85rem; cursor: pointer; font-weight: 600; list-style: none; }',
+	'#pon-status details.pon-card > summary::-webkit-details-marker { display: none; }',
+	'#pon-status details.pon-card > summary::before { content: "▸"; opacity: .65; font-size: .85em; }',
+	'#pon-status details.pon-card[open] > summary::before { content: "▾"; }',
+	'#pon-status details.pon-card[open] > summary { border-bottom: 1px solid var(--border-color-low, rgba(127,127,127,.18)); }',
+	'#pon-status table.pon-table { width: 100%; border-collapse: collapse; margin: 0; font-size: .92rem; }',
+	'#pon-status table.pon-table td { padding: .45rem .85rem; border-top: 1px solid var(--border-color-low, rgba(127,127,127,.14)); vertical-align: top; }',
+	'#pon-status table.pon-table tr:first-child td { border-top: none; }',
+	'#pon-status table.pon-table tr:nth-child(even) td { background: rgba(127,127,127,.05); }',
+	'#pon-status table.pon-table td.pon-key { width: 42%; opacity: .85; }',
+	'#pon-status table.pon-table td.pon-val { word-break: break-word; }',
+	'#pon-status .pon-val code, #pon-status .pon-mono { font-family: var(--font-family-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: .9em; }',
+	'#pon-status .pon-badge { display: inline-block; padding: .05rem .48rem; border-radius: 999px; border: 1px solid transparent; font-size: .82em; font-weight: 600; line-height: 1.5; }',
+	'#pon-status .pon-badge-ok { color: var(--success-color-high, #2e7d32); background: rgba(46,125,50,.12); border-color: rgba(46,125,50,.35); }',
+	'#pon-status .pon-badge-bad { color: var(--error-color-high, #c62828); background: rgba(198,40,40,.12); border-color: rgba(198,40,40,.35); }',
+	'#pon-status .pon-badge-warn { color: var(--warning-color-high, #b26a00); background: rgba(239,108,0,.12); border-color: rgba(239,108,0,.35); }',
+	'#pon-status .pon-badge-muted { color: var(--text-color-medium, #6b7280); background: rgba(127,127,127,.12); border-color: rgba(127,127,127,.28); }',
+	'@media (max-width: 600px) {',
+	'  #pon-status table.pon-table td { padding: .4rem .6rem; }',
+	'  #pon-status table.pon-table td.pon-key { width: 46%; }',
+	'}'
+].join('\n');
+
+function styleNode() {
+	return E('style', {}, PON_STYLE);
+}
+
+function badge(text, tone) {
+	return E('span', { 'class': 'pon-badge pon-badge-' + (tone || 'muted') }, text);
+}
+
+function badgeBool(value) {
+	if (value === true || value === 1 || value === '1')
+		return badge(_('Yes', 'PON status boolean'), 'ok');
+	if (value === false || value === 0 || value === '0')
+		return badge(_('No', 'PON status boolean'), 'bad');
+	return badge(_('Unknown'), 'muted');
+}
+
+function metric(label, value) {
+	var content = value == null || value === '' ? _('Unknown') : value;
+
+	return E('div', { 'class': 'pon-metric' }, [
+		E('div', { 'class': 'pon-metric-label' }, label),
+		E('div', { 'class': 'pon-metric-value' }, [
+			content && content.nodeType ? content : String(content)
+		])
+	]);
+}
+
 function isEponMode(mode) {
 	return (mode || '').indexOf('epon-') === 0;
 }
@@ -41,11 +100,7 @@ function getLineModes(item) {
 }
 
 function displayBoolean(value) {
-	if (value === true || value === 1 || value === '1')
-		return _('Yes', 'PON status boolean');
-	if (value === false || value === 0 || value === '0')
-		return _('No', 'PON status boolean');
-	return _('Unknown');
+	return badgeBool(value);
 }
 
 function displayFrontendMetric(frontend, field, unit) {
@@ -148,12 +203,12 @@ function displayOptionalDuration(obj, field, zeroLabel) {
 function displayCarrierState(registration, line) {
 	if (!Object.prototype.hasOwnProperty.call(registration,
 	                                          'epon_link_up_pending'))
-		return _('Not supported');
+		return badge(_('Not supported'), 'muted');
 	if (registration.epon_link_up_pending === true)
-		return _('Confirming registration (carrier pending)');
+		return badge(_('Confirming registration (carrier pending)'), 'warn');
 	if (registration.llid_valid === true && line.lifecycle === 'operational')
-		return _('Carrier published');
-	return _('Not published');
+		return badge(_('Carrier published'), 'ok');
+	return badge(_('Not published'), 'bad');
 }
 
 function displayOmciTransaction(transaction) {
@@ -192,92 +247,126 @@ function displayCryptoValue(registration, field, kind) {
 }
 
 function displayLifecycle(value) {
+	var text, tone = 'warn';
+
 	switch (value) {
-	case 'stopped': return _('Stopped');
-	case 'wait-optical-signal': return _('Waiting for optical signal');
-	case 'pma-configured': return _('PMA configured');
-	case 'wait-line-sync': return _('Waiting for line synchronization');
-	case 'protocol-activating': return _('Protocol activation in progress');
-	case 'operational': return _('Operational');
-	case 'error': return _('Error');
-	default: return value || _('Unknown');
+	case 'stopped': text = _('Stopped'); tone = 'muted'; break;
+	case 'wait-optical-signal': text = _('Waiting for optical signal'); break;
+	case 'pma-configured': text = _('PMA configured'); break;
+	case 'wait-line-sync': text = _('Waiting for line synchronization'); break;
+	case 'protocol-activating': text = _('Protocol activation in progress'); break;
+	case 'operational': text = _('Operational'); tone = 'ok'; break;
+	case 'error': text = _('Error'); tone = 'bad'; break;
+	default: text = value || _('Unknown'); tone = value ? 'muted' : 'muted';
 	}
+
+	return badge(text, tone);
 }
 
 function displayMpcpState(value) {
-	if (value === 'not-applicable') return _('Not applicable');
+	var text, tone = 'warn';
+
+	if (value === 'not-applicable')
+		return badge(_('Not applicable'), 'muted');
+
 	switch (value) {
-	case 'wait': return _('Waiting for discovery');
-	case 'registering': return _('Waiting for Discovery Gate');
-	case 'register-request': return _('Register Request sent');
-	case 'register-pending': return _('Register received; ACK pending');
-	case 'registered': return _('Registered');
-	case 'denied': return _('Registration denied');
-	default: return value || _('Unknown');
+	case 'wait': text = _('Waiting for discovery'); break;
+	case 'registering': text = _('Waiting for Discovery Gate'); break;
+	case 'register-request': text = _('Register Request sent'); break;
+	case 'register-pending': text = _('Register received; ACK pending'); break;
+	case 'registered': text = _('Registered'); tone = 'ok'; break;
+	case 'denied': text = _('Registration denied'); tone = 'bad'; break;
+	default: text = value || _('Unknown'); tone = 'muted';
 	}
+
+	return badge(text, tone);
 }
 
 function displayOnuState(value) {
-	if (value === 'not-applicable') return _('Not applicable');
+	var text, tone = 'warn';
+
+	if (value === 'not-applicable')
+		return badge(_('Not applicable'), 'muted');
+
 	switch (value) {
-	case 'O1': return _('O1 — Initial');
-	case 'O2_3': return _('O2-3 — Serial number');
-	case 'O4': return _('O4 — Ranging');
-	case 'O5': return _('O5 — Operation');
-	case 'O7': return _('O7 — Emergency stop');
-	default: return value || _('Unknown');
+	case 'O1': text = _('O1 — Initial'); break;
+	case 'O2_3': text = _('O2-3 — Serial number'); break;
+	case 'O4': text = _('O4 — Ranging'); break;
+	case 'O5': text = _('O5 — Operation'); tone = 'ok'; break;
+	case 'O7': text = _('O7 — Emergency stop'); tone = 'bad'; break;
+	default: text = value || _('Unknown'); tone = 'muted';
 	}
+
+	return badge(text, tone);
 }
 
 function displaySync(value) {
-	if (value === 'not-applicable') return _('Not applicable');
+	var text, tone = 'warn';
+
+	if (value === 'not-applicable')
+		return badge(_('Not applicable'), 'muted');
+
 	switch (value) {
-	case 'hunt': return _('Hunt');
-	case 'pre-sync': return _('Pre-sync');
-	case 'in-sync': return _('Synchronized');
-	case 're-sync': return _('Re-synchronizing');
-	default: return value || _('Unknown');
+	case 'hunt': text = _('Hunt'); break;
+	case 'pre-sync': text = _('Pre-sync'); break;
+	case 'in-sync': text = _('Synchronized'); tone = 'ok'; break;
+	case 're-sync': text = _('Re-synchronizing'); break;
+	default: text = value || _('Unknown'); tone = 'muted';
 	}
+
+	return badge(text, tone);
 }
 
 function displayAuthentication(value) {
+	var text, tone = 'warn';
+
 	switch (value) {
-	case 'not-requested': return _('OLT did not request authentication');
-	case 'pending': return _('Pending');
-	case 'not-reported': return _('Not reported');
-	case 'not-authenticated': return _('Not authenticated');
-	case 'accepted': return _('Accepted');
-	case 'rejected': return _('Rejected by the OLT');
-	case 'loid-not-found': return _('LOID does not exist');
-	case 'password-mismatch': return _('LOID exists, but the password is incorrect');
-	case 'loid-conflict': return _('LOID is already authenticated by another ONU');
-	case 'reserved-status': return _('Reserved authentication status');
-	default: return value || _('Unknown');
+	case 'not-requested': text = _('OLT did not request authentication'); tone = 'muted'; break;
+	case 'pending': text = _('Pending'); break;
+	case 'not-reported': text = _('Not reported'); tone = 'muted'; break;
+	case 'not-authenticated': text = _('Not authenticated'); tone = 'bad'; break;
+	case 'accepted': text = _('Accepted'); tone = 'ok'; break;
+	case 'rejected': text = _('Rejected by the OLT'); tone = 'bad'; break;
+	case 'loid-not-found': text = _('LOID does not exist'); tone = 'bad'; break;
+	case 'password-mismatch': text = _('LOID exists, but the password is incorrect'); tone = 'bad'; break;
+	case 'loid-conflict': text = _('LOID is already authenticated by another ONU'); tone = 'bad'; break;
+	case 'reserved-status': text = _('Reserved authentication status'); tone = 'bad'; break;
+	default: text = value || _('Unknown'); tone = 'muted';
 	}
+
+	return badge(text, tone);
 }
 
 function displayBackendState(value) {
+	var text, tone = 'warn';
+
 	switch (value) {
-	case 'inactive': return _('PON line stopped');
-	case 'waiting-for-gem': return _('Waiting for GEM configuration');
-	case 'waiting-for-alloc-id': return _('Waiting for PLOAM Alloc-ID assignment');
-	case 'alloc-id-timeout': return _('PLOAM did not assign the Alloc-IDs in time');
-	case 'kernel-mapping-present': return _('Existing kernel mapping');
-	case 'applied': return _('Applied');
-	case 'multiple-gems-unsupported': return _('Multiple data paths require packet classification');
-	case 'apply-failed': return _('Failed to apply mapping');
-	case 'clear-failed': return _('Failed to clear mapping');
-	default: return value || _('Unknown');
+	case 'inactive': text = _('PON line stopped'); tone = 'muted'; break;
+	case 'waiting-for-gem': text = _('Waiting for GEM configuration'); break;
+	case 'waiting-for-alloc-id': text = _('Waiting for PLOAM Alloc-ID assignment'); break;
+	case 'alloc-id-timeout': text = _('PLOAM did not assign the Alloc-IDs in time'); tone = 'bad'; break;
+	case 'kernel-mapping-present': text = _('Existing kernel mapping'); break;
+	case 'applied': text = _('Applied'); tone = 'ok'; break;
+	case 'multiple-gems-unsupported': text = _('Multiple data paths require packet classification'); break;
+	case 'apply-failed': text = _('Failed to apply mapping'); tone = 'bad'; break;
+	case 'clear-failed': text = _('Failed to clear mapping'); tone = 'bad'; break;
+	default: text = value || _('Unknown'); tone = 'muted';
 	}
+
+	return badge(text, tone);
 }
 
 function displayCtcDiscovery(value) {
+	var text, tone = 'warn';
+
 	switch (value) {
-	case 'passive-wait': return _('Waiting for CTC discovery');
-	case 'version-offered': return _('CTC version offered');
-	case 'operational': return _('Operational');
-	default: return value || _('Unknown');
+	case 'passive-wait': text = _('Waiting for CTC discovery'); break;
+	case 'version-offered': text = _('CTC version offered'); break;
+	case 'operational': text = _('Operational'); tone = 'ok'; break;
+	default: text = value || _('Unknown'); tone = 'muted';
 	}
+
+	return badge(text, tone);
 }
 
 function displayVlanMode(value) {
@@ -411,8 +500,8 @@ function loadStatus() {
 function row(label, value) {
 	var content = value == null || value === '' ? _('Unknown') : value;
 	return E('tr', { 'class': 'tr' }, [
-		E('td', { 'class': 'td left', 'style': 'width: 42%' }, label),
-		E('td', { 'class': 'td left' },
+		E('td', { 'class': 'td left pon-key' }, label),
+		E('td', { 'class': 'td left pon-val' },
 			[ content && content.nodeType ? content : String(content) ])
 	]);
 }
@@ -421,7 +510,7 @@ function displayWireBytes(value) {
 	var printable;
 
 	if (typeof value !== 'string' || !/^(?:[0-9a-f]{2})+$/i.test(value))
-		return _('Unknown');
+		return badge(_('Unknown'), 'muted');
 	printable = (value.match(/../g) || []).map(function(pair) {
 		var code = parseInt(pair, 16);
 		return (code >= 0x20 && code <= 0x7e) ? String.fromCharCode(code) : '.';
@@ -433,28 +522,38 @@ function displayWireBytes(value) {
 	]);
 }
 
-function statusTable(title, rows) {
-	return E('div', { 'class': 'cbi-section' }, [
-		E('h3', {}, title), E('table', { 'class': 'table' }, rows)
+function statusTable(title, rows, headBadge) {
+	return E('div', { 'class': 'pon-card' }, [
+		E('div', { 'class': 'pon-card-head' }, [
+			E('h3', { 'class': 'pon-card-title' }, title),
+			headBadge || ''
+		]),
+		E('table', { 'class': 'pon-table table' }, [
+			E('tbody', {}, rows)
+		])
 	]);
 }
 
 function detailsTable(title, rows, instance) {
 	return E('details', {
-		'class': 'cbi-section',
+		'class': 'pon-card pon-details',
 		'data-pon-details': instance
 	}, [
-		E('summary', {}, E('strong', {}, title)),
-		E('table', { 'class': 'table' }, rows)
+		E('summary', {}, [ E('span', { 'class': 'pon-card-title' }, title) ]),
+		E('table', { 'class': 'pon-table table' }, [
+			E('tbody', {}, rows)
+		])
 	]);
 }
 
 function modeRows(mode) {
+	var state = !mode.active ? badge(_('Line stopped'), 'muted') :
+		(mode.pending ? badge(_('Takes effect after interface restart'), 'warn') :
+			badge(_('Applied'), 'ok'));
 	var rows = [
 		row(_('Current line mode'), modeLabel(mode.active)),
 		row(_('Configured line mode'), modeLabel(mode.configured)),
-		row(_('Configuration state'), !mode.active ? _('Line stopped') :
-			(mode.pending ? _('Takes effect after interface restart') : _('Applied')))
+		row(_('Configuration state'), state)
 	];
 
 	if (mode.pending)
@@ -472,10 +571,16 @@ function renderLine(item) {
 	var mode = getLineModes(item);
 	var title = _('PON line: %s (%s)').format(item.section['.name'], item.section.device || '-');
 	var main = modeRows(mode);
-	var details, nodes, key, calibration;
+	var summary, headBadge, details, nodes, key, calibration;
 
 	if (item.error)
-		return { mode: mode.shown, nodes: [ statusTable(title, [ row(_('Error'), item.error) ]) ] };
+		return { mode: mode.shown, nodes: [
+			E('div', { 'class': 'pon-summary' }, [
+				metric(_('Current line mode'), modeLabel(mode.shown)),
+				metric(_('Line state'), displayLifecycle(line.lifecycle))
+			]),
+			statusTable(title, [ row(_('Error'), badge(item.error, 'bad')) ])
+		] };
 
 	/* Every details table needs its own key so polling restores them individually. */
 	key = function(suffix) { return item.section['.name'] + '-' + suffix; };
@@ -483,6 +588,29 @@ function renderLine(item) {
 		ready: _('Loaded'), missing: _('Missing'), invalid: _('Invalid format'),
 		'not-required': _('Not required'), unknown: _('Unknown')
 	})[frontend.calibration] || _('Unknown');
+
+	summary = [
+		metric(_('Current line mode'), modeLabel(mode.active)),
+		metric(_('Line state'), displayLifecycle(line.lifecycle)),
+		metric(_('Receive optical power'), displayFrontendMetric(frontend, 'rx_power_dbm', 'dBm')),
+		metric(_('Transmit optical power'), displayFrontendMetric(frontend, 'tx_power_dbm', 'dBm')),
+		metric(_('Optical frontend temperature'), displayFrontendMetric(frontend, 'temperature_celsius', '°C'))
+	];
+	if (isEponMode(mode.shown)) {
+		summary.push(
+			metric(_('MPCP state'), displayMpcpState(registration.mpcp_state)),
+			metric(_('Carrier state'), displayCarrierState(registration, line))
+		);
+	} else {
+		summary.push(
+			metric(_('ONU state'), displayOnuState(registration.onu_state)),
+			metric(mode.shown === 'gpon' ? _('GTC state') : _('XGTC state'),
+				displaySync(line.xgtc_sync))
+		);
+	}
+
+	headBadge = mode.pending ? badge(_('Active mode (configuration pending)'), 'warn') :
+		(mode.active ? badge(modeLabel(mode.active), 'muted') : null);
 
 	main.push(
 		row(_('Line state'), displayLifecycle(line.lifecycle)),
@@ -552,7 +680,8 @@ function renderLine(item) {
 	}
 
 	nodes = [
-		statusTable(title, main),
+		E('div', { 'class': 'pon-summary' }, summary),
+		statusTable(title, main, headBadge),
 		detailsTable(isEponMode(mode.shown) ? _('EPON line counters and diagnostics') :
 			_('ITU-T PON counters and diagnostics'), details, key('counters')),
 		detailsTable(_('Frontend and line details'), [
@@ -647,10 +776,21 @@ function renderOmci(item) {
 	var values = item.values;
 	var title = _('OMCI: %s (%s)').format(item.section['.name'], item.section.device || '-');
 	var key = function(suffix) { return item.section['.name'] + '-' + suffix; };
+	var summary, headBadge;
 
 	if (item.error)
-		return [ statusTable(title, [ row(_('Error'), item.error) ]) ];
+		return [ statusTable(title, [ row(_('Error'), badge(item.error, 'bad')) ]) ];
+
+	headBadge = displayBoolean(values.channel_available);
+	summary = [
+		metric(_('OMCI channel online'), displayBoolean(values.channel_available)),
+		metric(_('LOID authentication'), displayAuthentication(values.authentication_meaning)),
+		metric(_('Data path state'), displayBackendState(values.backend_state)),
+		metric(_('Active GEM-ID'), displayOptionalScalar(values.active_gem_id, null, _('Not assigned')))
+	];
+
 	return [
+		E('div', { 'class': 'pon-summary' }, summary),
 		statusTable(title, [
 			row(_('OMCI channel online'), displayBoolean(values.channel_available)),
 			row(_('LOID configured locally'), displayBoolean(values.loid_configured)),
@@ -679,7 +819,7 @@ function renderOmci(item) {
 			row(_('Transmitted OMCI messages'), values.tx_messages),
 			row(_('OMCI parse errors'), values.parse_errors),
 			row(_('Recorded OMCI events'), values.event_sequence)
-		]),
+		], headBadge),
 		detailsTable(_('OMCI MIB provisioning counts'), [
 			row(_('T-CONTs provisioned'), values.tcont_count),
 			row(_('GEM ports provisioned'), values.gem_port_count),
@@ -694,10 +834,25 @@ function renderOam(item) {
 	var values = item.values;
 	var title = _('EPON OAM: %s (%s)').format(item.section['.name'], item.section.device || '-');
 	var key = function(suffix) { return item.section['.name'] + '-' + suffix; };
-	var rows, frames, details, identity;
+	var rows, frames, details, identity, summary, headBadge;
 
 	if (item.error)
-		return [ statusTable(title, [ row(_('Error'), item.error) ]) ];
+		return [ statusTable(title, [ row(_('Error'), badge(item.error, 'bad')) ]) ];
+
+	headBadge = displayBoolean(values.channel_available);
+	summary = [
+		metric(_('LLID OAM channel online'), displayBoolean(values.channel_available)),
+		metric(_('PON identity refresh'), displayBoolean(values.identity_refresh_ok)),
+		metric(_('Configured OAM profile'), values.operator === 'ctc' ?
+			_('IEEE 802.3ah + CTC') : _('IEEE 802.3ah'))
+	];
+	if (values.operator === 'ctc') {
+		summary.push(
+			metric(_('CTC discovery'), displayCtcDiscovery(values.ctc_discovery_state)),
+			metric(_('LOID authentication'), displayAuthentication(values.authentication_status))
+		);
+	}
+
 	rows = [
 		row(_('LLID OAM channel online'), displayBoolean(values.channel_available)),
 		row(_('PON identity refresh'), displayBoolean(values.identity_refresh_ok)),
@@ -759,7 +914,8 @@ function renderOam(item) {
 		], key('oam-identity')));
 	}
 
-	return [ statusTable(title, rows) ].concat(details);
+	return [ E('div', { 'class': 'pon-summary' }, summary),
+		statusTable(title, rows, headBadge) ].concat(details);
 }
 
 /* A renderer may return a single table or a main table plus detail tables. */
@@ -802,6 +958,7 @@ return view.extend({
 	render: function(data) {
 		var container = E('div', { 'id': 'pon-status' }, renderStatus(data));
 		var root = E('div', { 'class': 'cbi-map' }, [
+			styleNode(),
 			E('h2', {}, _('PON status')), container
 		]);
 
