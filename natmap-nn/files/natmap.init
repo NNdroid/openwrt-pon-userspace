@@ -42,7 +42,7 @@ validate_section_natmap() {
 load_interfaces() {
 	local enable interface
 
-	config_get_bool enable "$1" enable 0
+	config_get_bool enable "$1" enable 1
 	config_get interface "$1" interface
 
 	[ "$enable" = 1 ] && [ -n "$interface" ] && interfaces=" $interface $interfaces"

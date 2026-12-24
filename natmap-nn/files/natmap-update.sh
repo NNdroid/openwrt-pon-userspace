@@ -26,11 +26,12 @@ tmp_file="$STATUS_FILE.tmp"
 json_dump > "$tmp_file" && mv -f "$tmp_file" "$STATUS_FILE"
 
 if [ -n "$NOTIFY_SCRIPT" ]; then
+	script="$NOTIFY_SCRIPT"
 	unset NOTIFY_SCRIPT
 
-	if [ -x "$NOTIFY_SCRIPT" ]; then
-		exec "$NOTIFY_SCRIPT" "$@"
+	if [ -x "$script" ]; then
+		exec "$script" "$@"
 	fi
 
-	logger -p daemon.warning -t natmap-nn "notify script '$NOTIFY_SCRIPT' is not executable"
+	logger -p daemon.warning -t natmap-nn "notify script '$script' is not executable"
 fi

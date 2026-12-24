@@ -7,7 +7,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=natmap-nn
 PKG_VERSION:=20261109
-PKG_RELEASE:=7
+PKG_RELEASE:=8
 
 # Upstream archive keeps the original project name; only the package is renamed.
 PKG_SOURCE:=natmap-$(PKG_VERSION).tar.xz
