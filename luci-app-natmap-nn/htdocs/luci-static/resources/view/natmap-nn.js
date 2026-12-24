@@ -261,17 +261,14 @@ return view.extend({
 		o.modalonly = false;
 
 		o = s.option(form.DummyValue, '_external_ip', _('External IP'));
-		o.editable = true;
 		o.modalonly = false;
 		o.textvalue = function (section_id) { return _statusValue(data, section_id, 'ip'); };
 
 		o = s.option(form.DummyValue, '_external_port', _('External Port'));
-		o.editable = true;
 		o.modalonly = false;
 		o.textvalue = function (section_id) { return _statusValue(data, section_id, 'port'); };
 
 		o = s.option(form.DummyValue, '_state', _('State'));
-		o.editable = true;
 		o.modalonly = false;
 		o.textvalue = function (section_id) { return _stateValue(data, section_id); };
 
