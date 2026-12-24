@@ -40,6 +40,11 @@ var PON_STYLE = [
 	'#pon-status-toolbar .pon-opt { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; white-space: nowrap; }',
 	'#pon-status-toolbar .pon-toolbar-spacer { flex: 1 1 auto; }',
 	'#pon-status-toolbar .cbi-button { padding: .25rem .7rem; font-size: .85rem; }',
+	'#pon-status table.pon-table th { padding: .45rem .85rem; text-align: left; font-size: .82rem; font-weight: 600; opacity: .75; border-bottom: 1px solid var(--border-color-low, rgba(127,127,127,.18)); white-space: nowrap; }',
+	'#pon-status table.pon-table tbody tr:nth-child(even) td { background: rgba(127,127,127,.05); }',
+	'#pon-status .pon-val code { white-space: pre-wrap; }',
+	'#pon-status .pon-pre { margin: 0; padding: .35rem .45rem; background: rgba(127,127,127,.10); border-radius: 6px; font-family: var(--font-family-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: .82em; line-height: 1.4; white-space: pre-wrap; word-break: break-word; max-height: 18rem; overflow: auto; }',
+	'#pon-status .pon-subtitle { margin: .6rem .85rem .25rem; font-size: .85rem; font-weight: 600; opacity: .8; }',
 	'@media (max-width: 600px) {',
 	'  #pon-status table.pon-table td { padding: .4rem .6rem; }',
 	'  #pon-status table.pon-table td.pon-key { width: 46%; }',
@@ -511,17 +516,106 @@ function displayBroadcastKeys(values) {
 		? _('Key index %s').format(values.broadcast_key_indexes.join(', ')) : _('Not provisioned');
 }
 
-function loadProtocolStatus(section, unavailable, invalid) {
+function loadEvents(section) {
+	return L.resolveDefault(
+		fs.exec_direct('/usr/bin/pondctl', [ 'events', '--line', section.line ]), ''
+	).then(function(output) {
+		var events = [];
+
+		String(output || '').trim().split('\n').forEach(function(line) {
+			if (!line.trim())
+				return;
+			try {
+				var event = JSON.parse(line);
+				if (event && typeof event === 'object')
+					events.push(event);
+			} catch (e) {}
+		});
+		return events;
+	});
+}
+
+function loadDatapath(section) {
+	return L.resolveDefault(
+		fs.exec_direct('/usr/bin/pondctl', [ 'datapath', '--line', section.line ]), null
+	).then(function(output) {
+		if (!output)
+			return null;
+		try {
+			return JSON.parse(output);
+		} catch (e) {
+			return null;
+		}
+	});
+}
+
+function loadProtocolStatus(section, unavailable, invalid, withDatapath) {
 	return L.resolveDefault(
 		fs.exec_direct('/usr/bin/pondctl', [ 'status', '--line', section.line ]), null
 	).then(function(output) {
+		var result;
+
 		if (output == null)
-			return { section: section, values: {}, error: unavailable };
+			return { section: section, values: {}, error: unavailable, events: [], datapath: null };
 		try {
-			return { section: section, values: JSON.parse(output), error: null };
+			result = { section: section, values: JSON.parse(output), error: null, events: [], datapath: null };
 		} catch (exception) {
-			return { section: section, values: {}, error: invalid };
+			return { section: section, values: {}, error: invalid, events: [], datapath: null };
 		}
+		return Promise.all([
+			loadEvents(section),
+			withDatapath ? loadDatapath(section) : Promise.resolve(null)
+		]).then(function(extra) {
+			result.events = extra[0];
+			result.datapath = extra[1];
+			return result;
+		});
+	});
+}
+
+function loadSysfs(device) {
+	var names = [ 'serial_number', 'active_serial_number', 'registration_id', 'service_ready', 'data_path' ];
+
+	if (!device)
+		return Promise.resolve(null);
+
+	return Promise.all(names.map(function(name) {
+		return L.resolveDefault(fs.read('/sys/class/net/' + device + '/xpon/' + name), null)
+			.then(function(text) {
+				return text == null ? null : String(text).trim();
+			});
+	})).then(function(values) {
+		if (values.every(function(value) { return value == null; }))
+			return null;
+		return {
+			serial_number: values[0],
+			active_serial_number: values[1],
+			registration_id: values[2],
+			service_ready: values[3],
+			data_path: values[4]
+		};
+	});
+}
+
+function loadDebugfs(device) {
+	var names = [ 'line', 'frontend', 'pcs', 'mac', 'crypto', 'registration', 'datapath' ];
+
+	if (!device)
+		return Promise.resolve(null);
+
+	return Promise.all(names.map(function(name) {
+		return L.resolveDefault(fs.read('/sys/kernel/debug/airoha-xpon-' + device + '/' + name), null);
+	})).then(function(values) {
+		var files = {};
+		var found = false;
+
+		names.forEach(function(name, index) {
+			if (values[index] != null) {
+				files[name] = String(values[index]).trim();
+				found = true;
+			}
+		});
+		return found ? files : null;
 	});
 }
 
@@ -553,6 +647,14 @@ function loadStatus() {
 				datapath: snapshot.datapath,
 				counters: snapshot.counters
 			};
+		}).then(function(result) {
+			if (result.error)
+				return result;
+			return Promise.all([ loadSysfs(device), loadDebugfs(device) ]).then(function(extra) {
+				result.sysfs = extra[0];
+				result.debugfs = extra[1];
+				return result;
+			});
 		});
 	});
 
@@ -567,7 +669,7 @@ function loadStatus() {
 		Promise.all(lineJobs),
 		Promise.all(uci.sections('pon', 'omci').map(function(section) {
 			return loadProtocolStatus(section,
-				_('Unable to read OMCI status'), _('Invalid OMCI status response'));
+				_('Unable to read OMCI status'), _('Invalid OMCI status response'), true);
 		})),
 		Promise.all(uci.sections('pon', 'oam').map(function(section) {
 			return loadProtocolStatus(section,
@@ -633,6 +735,144 @@ function detailsTable(title, rows, instance, advanced) {
 		E('table', { 'class': 'pon-table table' }, [
 			E('tbody', {}, rows)
 		])
+	]);
+}
+
+function dataTable(headers, rows) {
+	return E('table', { 'class': 'pon-table pon-datatable table' }, [
+		E('thead', {}, [ E('tr', {}, headers.map(function(header) {
+			return E('th', { 'class': 'th left' }, header);
+		})) ]),
+		E('tbody', {}, rows)
+	]);
+}
+
+function parseDataPath(text) {
+	var parsed = { configured: null, count: null, pending: null, paths: [] };
+
+	if (!text)
+		return null;
+	String(text).trim().split(/\s+/).forEach(function(token) {
+		var match = token.match(/^([a-z_]+)=(.*)$/);
+		if (!match)
+			return;
+		if (match[1] === 'path') {
+			var parts = match[2].split(':');
+			if (parts.length >= 5)
+				parsed.paths.push({
+					alloc_id: parts[0], gem_id: parts[1], vlan_id: parts[2],
+					pbit_mask: parts[3], multicast: parts[4]
+				});
+		} else if (match[1] in parsed) {
+			parsed[match[1]] = match[2];
+		}
+	});
+	return parsed;
+}
+
+function debugfsTable(title, files, instance) {
+	var rows = Object.keys(files).map(function(name) {
+		return E('tr', { 'class': 'tr' }, [
+			E('td', { 'class': 'td left pon-key' }, E('code', {}, name)),
+			E('td', { 'class': 'td left pon-val' }, [ E('pre', { 'class': 'pon-pre' }, files[name]) ])
+		]);
+	});
+
+	return E('details', {
+		'class': 'pon-card pon-details pon-advanced',
+		'data-pon-details': instance
+	}, [
+		E('summary', {}, [ E('span', { 'class': 'pon-card-title' }, title) ]),
+		E('table', { 'class': 'pon-table table' }, [ E('tbody', {}, rows) ])
+	]);
+}
+
+function eventTable(title, events, instance) {
+	var list = (events || []).slice(-100).reverse();
+	var rows = list.map(function(event) {
+		var time = event.timestamp_ms != null ?
+			new Date(Number(event.timestamp_ms)).toLocaleTimeString() : '';
+
+		return E('tr', { 'class': 'tr' }, [
+			E('td', { 'class': 'td left' }, String(event.sequence != null ? event.sequence : '')),
+			E('td', { 'class': 'td left pon-mono' }, time),
+			E('td', { 'class': 'td left' }, String(event.kind || '')),
+			E('td', { 'class': 'td left' }, String(event.message || ''))
+		]);
+	});
+
+	return E('details', {
+		'class': 'pon-card pon-details pon-advanced',
+		'data-pon-details': instance
+	}, [
+		E('summary', {}, [ E('span', { 'class': 'pon-card-title' }, title) ]),
+		rows.length > 0
+			? dataTable([ _('Sequence'), _('Time'), _('Kind'), _('Message') ], rows)
+			: E('div', { 'class': 'cbi-section-descr', 'style': 'padding:.6rem .85rem' },
+				_('No events recorded.'))
+	]);
+}
+
+function renderOmciDatapath(item, instance) {
+	var datapath = item.datapath;
+	var candidateRows, entityRows, body;
+
+	if (!datapath)
+		return null;
+
+	candidateRows = (datapath.candidates || []).map(function(candidate) {
+		return E('tr', { 'class': 'tr' }, [
+			E('td', { 'class': 'td left pon-mono' }, String(candidate.alloc_id)),
+			E('td', { 'class': 'td left pon-mono' }, String(candidate.gem_id)),
+			E('td', { 'class': 'td left pon-mono' }, String(candidate.vlan_id)),
+			E('td', { 'class': 'td left pon-mono' },
+				candidate.pbit_mask != null ? hexCode(candidate.pbit_mask, 2) : ''),
+			E('td', { 'class': 'td left' }, displayBoolean(candidate.multicast === true))
+		]);
+	});
+
+	entityRows = (datapath.entities || []).map(function(entity) {
+		var attributes = (entity.attributes || []).map(function(attribute) {
+			var text = '#' + attribute.index + '=' + (attribute.value || '');
+
+			if (Array.isArray(attribute.table_rows) && attribute.table_rows.length > 0)
+				text += ' [' + attribute.table_rows.map(function(entry) {
+					return (entry.key || '') + '=' + (entry.value || '');
+				}).join(', ') + ']';
+			return text;
+		}).join(' ');
+
+		return E('tr', { 'class': 'tr' }, [
+			E('td', { 'class': 'td left pon-mono' }, String(entity.class_id)),
+			E('td', { 'class': 'td left' }, String(entity.class_name || '')),
+			E('td', { 'class': 'td left pon-mono' }, String(entity.entity_id)),
+			E('td', { 'class': 'td left pon-mono' }, attributes || _('None'))
+		]);
+	});
+
+	body = [];
+	if (candidateRows.length > 0) {
+		body.push(E('div', { 'class': 'pon-subtitle' }, _('Candidates')));
+		body.push(dataTable([
+			_('Alloc-ID'), _('GEM-ID'), _('VLAN'), _('P-bit mask'), _('Multicast')
+		], candidateRows));
+	} else {
+		body.push(E('div', { 'class': 'cbi-section-descr', 'style': 'padding:.6rem .85rem' },
+			_('No data path candidates.')));
+	}
+	if (entityRows.length > 0) {
+		body.push(E('div', { 'class': 'pon-subtitle' }, _('Entities')));
+		body.push(dataTable([
+			_('Class ID'), _('Class'), _('Entity ID'), _('Attributes')
+		], entityRows));
+	}
+
+	return E('details', {
+		'class': 'pon-card pon-details pon-advanced',
+		'data-pon-details': instance
+	}, [
+		E('summary', {}, [ E('span', { 'class': 'pon-card-title' }, _('OMCI data path graph')) ]),
+		E('div', {}, body)
 	]);
 }
 
@@ -860,6 +1100,30 @@ function renderLine(item) {
 		], key('itu-crypto'), true));
 	}
 
+	if (item.sysfs) {
+		var sysfs = item.sysfs;
+		var parsedPaths = parseDataPath(sysfs.data_path);
+		var sysfsRows = [
+			row(_('Serial number'), displayOptionalScalar(sysfs.serial_number)),
+			row(_('Active serial number'), displayOptionalScalar(sysfs.active_serial_number)),
+			row(_('Registration ID'), displayOptionalScalar(sysfs.registration_id)),
+			row(_('Service ready'), sysfs.service_ready == null ?
+				badge(_('Not available'), 'muted') : displayBoolean(sysfs.service_ready))
+		];
+
+		if (parsedPaths) {
+			sysfsRows.push(row(_('Data path configured'), displayBoolean(parsedPaths.configured)));
+			sysfsRows.push(row(_('Registered data paths'),
+				parsedPaths.paths.length > 0 ? E('code', {}, parsedPaths.paths.map(function(entry) {
+					return '%s:%s:%s:%s:%s'.format(entry.alloc_id, entry.gem_id,
+						entry.vlan_id, entry.pbit_mask, entry.multicast);
+				}).join('\n')) : _('None')));
+		}
+		nodes.push(detailsTable(_('Driver sysfs state'), sysfsRows, key('sysfs'), true));
+	}
+	if (item.debugfs)
+		nodes.push(debugfsTable(_('Driver debugfs'), item.debugfs, key('debugfs')));
+
 	return { mode: mode.shown, nodes: nodes };
 }
 
@@ -867,7 +1131,7 @@ function renderOmci(item) {
 	var values = item.values;
 	var title = _('OMCI: %s (%s)').format(item.section['.name'], item.section.device || '-');
 	var key = function(suffix) { return item.section['.name'] + '-' + suffix; };
-	var summary, headBadge;
+	var summary, headBadge, nodes;
 
 	if (item.error)
 		return [ statusTable(title, [ row(_('Error'), badge(item.error, 'bad')) ]) ];
@@ -880,7 +1144,7 @@ function renderOmci(item) {
 		metric(_('Active GEM-ID'), displayOptionalScalar(values.active_gem_id, null, _('Not assigned')))
 	];
 
-	return [
+	nodes = [
 		E('div', { 'class': 'pon-summary' }, summary),
 		statusTable(title, [
 			row(_('OMCI channel online'), displayBoolean(values.channel_available)),
@@ -922,6 +1186,17 @@ function renderOmci(item) {
 			row(_('Data path candidates'), values.data_path_candidate_count)
 		], key('omci-mib'), true)
 	];
+
+	return appendOmciDeepCards(nodes, item, key);
+}
+
+function appendOmciDeepCards(nodes, item, key) {
+	var datapath = renderOmciDatapath(item, key('omci-datapath'));
+
+	if (datapath)
+		nodes.push(datapath);
+	nodes.push(eventTable(_('OMCI events'), item.events, key('omci-events')));
+	return nodes;
 }
 
 function renderOam(item) {
@@ -1009,6 +1284,8 @@ function renderOam(item) {
 			row(_('GE port count'), displayIdentityField(identity, 'ge_ports'))
 		], key('oam-identity')));
 	}
+
+	details.push(eventTable(_('OAM events'), item.events, key('oam-events')));
 
 	return [ E('div', { 'class': 'pon-summary' }, summary),
 		statusTable(title, rows, headBadge) ].concat(details);

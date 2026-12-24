@@ -1127,3 +1127,90 @@ msgstr "协议版本"
 
 msgid "Enhanced security"
 msgstr "增强安全"
+
+msgid "Sequence"
+msgstr "序号"
+
+msgid "Time"
+msgstr "时间"
+
+msgid "Kind"
+msgstr "类型"
+
+msgid "Message"
+msgstr "消息"
+
+msgid "No events recorded."
+msgstr "暂无事件记录。"
+
+msgid "Candidates"
+msgstr "候选路径"
+
+msgid "Alloc-ID"
+msgstr "Alloc-ID"
+
+msgid "GEM-ID"
+msgstr "GEM-ID"
+
+msgid "VLAN"
+msgstr "VLAN"
+
+msgid "P-bit mask"
+msgstr "P-bit 掩码"
+
+msgid "Multicast"
+msgstr "组播"
+
+msgid "No data path candidates."
+msgstr "暂无数据路径候选。"
+
+msgid "Entities"
+msgstr "实体"
+
+msgid "Class ID"
+msgstr "类别 ID"
+
+msgid "Class"
+msgstr "类别"
+
+msgid "Entity ID"
+msgstr "实体 ID"
+
+msgid "Attributes"
+msgstr "属性"
+
+msgid "OMCI data path graph"
+msgstr "OMCI 数据路径拓扑"
+
+msgid "Serial number"
+msgstr "序列号"
+
+msgid "Active serial number"
+msgstr "当前活动序列号"
+
+msgid "Registration ID"
+msgstr "注册 ID"
+
+msgid "Service ready"
+msgstr "业务就绪"
+
+msgid "Not available"
+msgstr "不可用"
+
+msgid "Data path configured"
+msgstr "数据路径已配置"
+
+msgid "Registered data paths"
+msgstr "已注册数据路径"
+
+msgid "Driver sysfs state"
+msgstr "驱动 sysfs 状态"
+
+msgid "Driver debugfs"
+msgstr "驱动 debugfs"
+
+msgid "OMCI events"
+msgstr "OMCI 事件"
+
+msgid "OAM events"
+msgstr "OAM 事件"
